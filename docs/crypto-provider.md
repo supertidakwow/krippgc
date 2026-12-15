@@ -9,7 +9,7 @@
 | Derivasi KEK | hkdf 0.12.4 dengan SHA-256 | Memisahkan konteks envelope dan mengikat header lengkap ke kunci. |
 | Fingerprint | sha2 0.10.9 | Digest 32 byte yang mudah dibandingkan lintas implementasi. |
 | Recovery | argon2 0.5.3, Argon2id v19 | Biaya memori membatasi tebakan paralel. Profil tetap 64 MiB, tiga iterasi, satu lane perlu diukur di perangkat sasaran. |
-| Keacakan dan memori | rand_core OsRng, fitur getrandom X-Wing, zeroize | Tidak ada seed buatan pengguna untuk enkripsi. Kegagalan RNG dapat menyebabkan panic pada API infallible. |
+| Keacakan dan memori | getrandom 0.4, zeroize | Tidak ada seed buatan pengguna untuk enkripsi. Operasi fallible mengembalikan Error::Entropy saat RNG gagal. Fungsi generate lama tetap panic jika OS gagal menyediakan entropi. |
 
 ## Alternatif yang dipertimbangkan
 

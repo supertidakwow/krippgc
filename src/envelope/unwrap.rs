@@ -14,9 +14,5 @@ pub fn unwrap_file_key(id: &Identity, bytes: &[u8]) -> Result<FileKey> {
         return Err(Error::Authentication);
     }
     let shared = kem::decapsulate(id, &header[37..ENVELOPE_HEADER - 24])?;
-    Ok(FileKey(open(
-        header,
-        body,
-        &kem::derive(shared.as_slice(), header)?,
-    )?))
+    Ok(FileKey(open(header, body, &kem::derive(shared, header)?)?))
 }

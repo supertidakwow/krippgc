@@ -2,6 +2,9 @@
 #[derive(Debug, thiserror::Error)]
 /// Failures are grouped to avoid exposing provider-specific diagnostics.
 pub enum Error {
+    /// The OS could not supply cryptographically secure randomness.
+    #[error("secure randomness unavailable")]
+    Entropy,
     /// Invalid record type, version, length or encoding.
     #[error("unsupported or malformed KripPGC record")]
     Format,

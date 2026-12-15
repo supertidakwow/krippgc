@@ -5,14 +5,14 @@ use crate::{
 };
 /// Wrap a DEK for one verified recipient using fresh encapsulation randomness.
 pub fn wrap_file_key(pk: &PublicKey, dek: &FileKey) -> Result<Vec<u8>> {
-    let (ct, shared) = kem::encapsulate(pk);
+    let (ct, shared) = kem::encapsulate(pk)?;
     let header = [
         ENV,
         &get_key_fingerprint(pk),
         ct.as_slice(),
-        &random::<24>(),
+        &random::<24>()?,
     ]
     .concat();
-    let key = kem::derive(shared.as_slice(), &header)?;
+    let key = kem::derive(shared, &header)?;
     seal(header, &key, dek.0.as_slice())
 }

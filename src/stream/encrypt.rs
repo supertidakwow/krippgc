@@ -10,7 +10,7 @@ use zeroize::Zeroizing;
 /// Writes authenticated frames and a mandatory authenticated end marker.
 pub fn encrypt_file(mut input: impl Read, mut output: impl Write, dek: &FileKey) -> Result<()> {
     let cipher = Cipher::new((&*dek.0).into());
-    let prefix = random::<16>();
+    let prefix = random::<16>()?;
     output.write_all(FILE)?;
     output.write_all(&prefix)?;
     let mut buf = Zeroizing::new(vec![0; CHUNK]);

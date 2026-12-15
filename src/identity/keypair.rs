@@ -6,8 +6,16 @@ pub struct Identity(pub(crate) x_wing::DecapsulationKeyRejectNonContrib);
 #[derive(Clone)]
 pub struct PublicKey(pub(crate) x_wing::EncapsulationKey);
 /// Generate a fresh identity from a 32-byte OS seed.
+///
+/// # Panics
+/// Panics on OS entropy failure. Prefer [try_generate_identity] in services.
 pub fn generate_identity() -> Identity {
-    Identity(random::<32>().into())
+    try_generate_identity().expect("secure randomness unavailable")
+}
+/// Generate an X-Wing identity or return [Error::Entropy] without a fallback.
+pub fn try_generate_identity() -> Result<Identity> {
+    let seed = random::secret()?;
+    Ok(Identity((*seed).into()))
 }
 /// Extract the public half without exposing the private seed.
 pub fn get_public_key(id: &Identity) -> PublicKey {

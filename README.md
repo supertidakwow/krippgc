@@ -64,3 +64,11 @@ API tingkat crate tetap tersedia. Modul publik mencakup `identity`, `envelope`, 
 - `cargo bench --bench stream` mengukur throughput enkripsi 16 MiB tanpa I/O disk.
 - `cargo run --example fuzz_stdin < input.bin` memeriksa satu input biner hingga 1 MiB. Harness ini menguji penolakan awal parser dengan kunci acak. Gunakan tes integrasi untuk jalur dengan autentikasi valid.
 - `cargo doc --no-deps` membangun dokumentasi API dari komentar Rustdoc.
+
+## Fondasi kriptografi
+
+Gunakan `try_generate_identity()?` dan `try_generate_file_key()?` untuk menangani kegagalan entropi OS melalui `Error::Entropy`. Dua fungsi lama tanpa awalan `try_` tetap tersedia dan dapat panic jika entropi gagal. Aplikasi yang melakukan match menyeluruh pada enum Error perlu menangani varian baru ini.
+
+Setiap enkapsulasi X-Wing menggunakan 64 byte acak baru dari OS. Decapsulation menolak kontribusi X25519 nol. Pada ML-KEM, ciphertext yang berubah dapat menghasilkan rahasia pengganti. Keberhasilan verifikasi tag envelope wajib sebelum DEK dikembalikan. HKDF-SHA256 mengikat KEK pada header lengkap KPGE v1.
+
+Guard Zeroizing membersihkan buffer seed, DEK, randomness KEM, shared secret, KEK, area kerja Argon2 dan buffer stream saat dilepas. Kunci privat memakai fitur zeroize X-Wing. Ini tidak menjamin penghapusan semua salinan sementara dari register, stack atau memori internal provider. Pemanggil bertanggung jawab atas buffer password dan plaintext miliknya.
