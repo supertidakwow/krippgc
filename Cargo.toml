@@ -14,6 +14,7 @@ zeroize = "1"
 thiserror = "2"
 x-wing = { version = "=0.1.1", features = ["zeroize"] }
 x25519-dalek = "3"
+tempfile = "3"
 
 [[bench]]
 name = "stream"

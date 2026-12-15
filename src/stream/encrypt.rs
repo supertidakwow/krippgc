@@ -14,14 +14,18 @@ pub fn encrypt_file(mut input: impl Read, mut output: impl Write, dek: &FileKey)
     output.write_all(FILE)?;
     output.write_all(&prefix)?;
     let mut buf = Zeroizing::new(vec![0; CHUNK]);
+    let mut eof = false;
     for index in 0..=u64::MAX {
-        // A short read is valid data. Only EOF emits the authenticated terminator.
-        let n = loop {
-            match input.read(&mut buf) {
+        // Transport fragmentation must not determine the number of AEAD tags.
+        let mut n = 0;
+        while !eof && n < CHUNK {
+            match input.read(&mut buf[n..]) {
+                Ok(0) => eof = true,
+                Ok(count) => n += count,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                r => break r?,
+                Err(e) => return Err(e.into()),
             }
-        };
+        }
         let size = n as u32;
         let tag = cipher
             .encrypt_in_place_detached((&nonce(&prefix, index)).into(), &aad(size), &mut buf[..n])

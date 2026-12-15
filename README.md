@@ -72,3 +72,19 @@ Gunakan `try_generate_identity()?` dan `try_generate_file_key()?` untuk menangan
 Setiap enkapsulasi X-Wing menggunakan 64 byte acak baru dari OS. Decapsulation menolak kontribusi X25519 nol. Pada ML-KEM, ciphertext yang berubah dapat menghasilkan rahasia pengganti. Keberhasilan verifikasi tag envelope wajib sebelum DEK dikembalikan. HKDF-SHA256 mengikat KEK pada header lengkap KPGE v1.
 
 Guard Zeroizing membersihkan buffer seed, DEK, randomness KEM, shared secret, KEK, area kerja Argon2 dan buffer stream saat dilepas. Kunci privat memakai fitur zeroize X-Wing. Ini tidak menjamin penghapusan semua salinan sementara dari register, stack atau memori internal provider. Pemanggil bertanggung jawab atas buffer password dan plaintext miliknya.
+
+## Regresi format dan fuzzing
+
+Gunakan `decrypt_file_atomic(input, destination, &dek)?` untuk memublikasikan plaintext ke path hanya setelah seluruh stream lolos autentikasi. Lihat [perilaku file sementara](docs/payload-spec.md).
+
+Tes `cargo test --release --locked v1_known_answer` membaca arsip tetap dari encoder 503db18. Identitas dan kunci dalam fixture bersifat publik dan khusus pengujian. Jangan memperbarui fixture lama saat mengganti provider.
+
+Target cargo-fuzz memakai kunci tetap yang sesuai dengan seed KPGF valid. Jalankan dari root repository dengan Rust nightly dan cargo-fuzz terpasang.
+
+~~~sh
+mkdir -p fuzz/corpus/payload
+cp fuzz/seeds/valid fuzz/corpus/payload/valid
+cargo +nightly fuzz run payload -- -runs=10000 -max_len=131200
+~~~
+
+Corpus kerja terpisah dari fixture. Seed valid mencapai kedua frame data dan terminator. Mutasi dapat menguji kegagalan setelah frame pertama berhasil diautentikasi.

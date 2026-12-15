@@ -22,3 +22,9 @@
 V1 menetapkan satu suite tanpa negosiasi atau fallback klasik. Perubahan combiner, encoding, algoritma atau parameter KDF yang mengubah byte memerlukan versi baru. Pertahankan pembaca lama selama migrasi. Uji vektor lintas versi, input rusak, pemulihan arsip dan interoperabilitas sebelum memperbarui provider. Tinjau advisori keamanan dan fitur transitif saat memperbarui lockfile.
 
 Rujukan teknis mencakup [X-Wing draft 06](https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-06), [FIPS 203](https://doi.org/10.6028/NIST.FIPS.203), [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748), [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869), [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106) dan [XChaCha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03). X-Wing dan XChaCha di sini mengikuti draft. Penggunaan ML-KEM tidak menyatakan sertifikasi FIPS untuk library.
+
+## Kebijakan kompatibilitas arsip v1
+
+KPGF dan KPGE v1 tetap terikat pada konstruksi draft yang dijelaskan di atas. Jangan menganggap implementasi RFC mendatang dapat membuka arsip ini. Pertahankan x-wing 0.1.1 dan varian RejectNonContrib selama pengujian migrasi. Sebelum mengganti provider, jalankan tes v1_known_answer terhadap fixture yang sudah disimpan di tests/vectors tanpa membuat ulang nilai harapannya. Fixture lokal ini menguji kompatibilitas arsip, bukan sertifikasi standar atau vektor resmi NIST.
+
+Bila encoding atau algoritma final berbeda, gunakan versi record baru dan dispatch eksplisit berdasarkan magic serta versi. Migrasi perubahan KEM saja dapat membuka DEK lama dan membungkus ulang untuk identitas baru jika format payload tetap didukung. Perubahan AEAD payload memerlukan dekripsi terverifikasi dan enkripsi ulang dengan DEK baru. Verifikasi salinan baru sebelum menghentikan dukungan pembaca lama.

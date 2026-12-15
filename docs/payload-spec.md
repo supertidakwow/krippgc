@@ -36,3 +36,9 @@ Prefix terikat melalui nonce. Untuk data tiga byte dalam satu frame, AAD pertama
 5. Nyatakan sukses hanya setelah flush berhasil. Kesalahan format menghasilkan Format, tag salah menghasilkan Authentication, dan kegagalan baca atau tulis termasuk UnexpectedEof dapat menghasilkan Io.
 
 Pembaca menggunakan buffer data 64 KiB. Ukuran total file tetap perlu dibatasi pemanggil. Karena frame sebelumnya mungkin sudah ditulis ketika verifikasi terakhir gagal, gunakan file sementara privat dan lakukan rename atomik setelah sukses. Jangan jalankan atau publikasikan output parsial.
+
+## Perilaku implementasi Rust
+
+Encoder menggabungkan pembacaan pendek hingga 65536 byte atau EOF. Ini dapat menunda keluaran untuk pipe yang masih terbuka. Decoder tetap menerima frame pendek di tengah stream dari encoder lama. Pemeriksaan EOF setelah tag terakhir mengulang pembacaan jika menerima Interrupted.
+
+Gunakan `decrypt_file_atomic(input, destination, &dek)` untuk tujuan berupa path di direktori tepercaya. Helper membuat file sementara di direktori yang sama, memverifikasi seluruh stream, menjalankan sync_all pada file, lalu mengganti tujuan secara atomik. Jika autentikasi gagal, tujuan lama tetap utuh. File sementara berisi plaintext dan bisa tertinggal jika proses mati mendadak. Izin file tujuan mengikuti file sementara. Helper tidak melakukan fsync direktori.

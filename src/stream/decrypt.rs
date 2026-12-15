@@ -37,12 +37,40 @@ pub fn decrypt_file(mut input: impl Read, mut output: impl Write, dek: &FileKey)
             .map_err(|_| Error::Authentication)?;
         // Require EOF after the authenticated terminator to reject appended data.
         if size == 0 {
-            if input.read(&mut [0])? != 0 {
-                return Err(Error::Format);
+            loop {
+                match input.read(&mut [0]) {
+                    Ok(0) => break,
+                    Ok(_) => return Err(Error::Format),
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e.into()),
+                }
             }
             return Ok(output.flush()?);
         }
         output.write_all(chunk)?;
     }
     Err(Error::Format)
+}
+
+/// Authenticate a complete KPGF stream before atomically replacing the destination.
+///
+/// Use a trusted directory. Temporary plaintext is written beside the destination
+/// and removed on normal errors. A process crash may leave a temporary file.
+/// Existing destination permissions are replaced by the temporary file's permissions.
+/// This operation does not guarantee directory durability after a power loss.
+pub fn decrypt_file_atomic(
+    input: impl Read,
+    destination: impl AsRef<std::path::Path>,
+    dek: &FileKey,
+) -> Result<()> {
+    let destination = destination.as_ref();
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+    decrypt_file(input, tmp.as_file_mut(), dek)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(destination).map_err(|err| err.error)?;
+    Ok(())
 }
