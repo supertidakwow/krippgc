@@ -1,0 +1,50 @@
+# KripPGC
+
+Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit. Tidak memerlukan Flutter.
+
+```rust
+use krippgc::*;
+let alice = generate_identity();
+let bob = generate_identity();
+let public = get_public_key(&alice);
+let fingerprint = get_key_fingerprint(&public);
+let recipient = PublicKey::from_bytes(&public.to_bytes())?;
+assert_eq!(fingerprint, get_key_fingerprint(&recipient));
+
+let dek = generate_file_key();
+let envelope = wrap_file_key(&recipient, &dek)?;
+let mut ciphertext = Vec::new();
+encrypt_file(&b"dokumen"[..], &mut ciphertext, &dek)?;
+
+let rotated = rewrap_file_key(&alice, &envelope, &get_public_key(&bob))?;
+let recovered = unwrap_file_key(&bob, &rotated)?;
+let mut plaintext = Vec::new();
+decrypt_file(&ciphertext[..], &mut plaintext, &recovered)?;
+assert_eq!(plaintext, b"dokumen");
+# Ok::<(), krippgc::Error>(())
+```
+
+Gunakan DEK baru per file. Simpan envelope bersama ciphertext sebagai dua objek terpisah. Bandingkan fingerprint SHA-256 lewat kanal tepercaya sebelum membungkus kunci. X-Wing draft 06 dari RustCrypto menggabungkan ML-KEM-768 dan X25519. Format ini tidak menyediakan tanda tangan pengirim. Rewrap tidak mencabut akses pemegang DEK atau envelope lama.
+
+Untuk file besar, teruskan File atau BufReader dan BufWriter. Dekripsi menulis setiap blok setelah tag blok lolos. Tulis ke file sementara privat, hapus bila gagal, dan publikasikan hanya setelah hasil Ok agar potongan awal file yang terpotong tidak dianggap lengkap.
+
+Simpan hasil export_encrypted_identity(&identity, password) sebagai cadangan. Gunakan import_encrypted_identity(&bytes, password) untuk memulihkan identitas. Password berupa byte persis tanpa normalisasi. Gunakan frasa sandi kuat dan hapus buffer sandi milik pemanggil sesudah dipakai.
+
+## Format biner v1
+
+Semua record diawali empat byte ASCII dan satu byte versi 0x01. Angka multibyte memakai big endian. Ukuran di bawah dalam byte. Semua AEAD memakai XChaCha20-Poly1305 dengan tag 16 byte.
+
+| Magic | Isi setelah versi |
+|---|---|
+| KPGP | public key X-Wing 1216 |
+| KPGE | SHA-256 seluruh KPGP 32, ciphertext KEM 1120, nonce acak 24, DEK terenkripsi 32, tag |
+| KPGR | salt acak 16, nonce acak 24, seed identitas terenkripsi 32, tag |
+| KPGF | prefix nonce acak 16, lalu frame berulang berisi panjang u32, ciphertext sepanjang nilai tersebut, tag |
+
+KPGE memakai HKDF-SHA256 dengan IKM shared secret X-Wing, salt ASCII KripPGC/v1/envelope dan info seluruh header sampai nonce. KPGR memakai Argon2id v19, 65536 KiB, tiga iterasi, satu lane, output 32 byte. Kedua record memakai header lengkap sampai nonce sebagai AAD.
+
+KPGF memakai DEK 32 byte. Nonce tiap frame terdiri dari prefix dan indeks u64 mulai dari nol. AAD berisi magic, versi, dan panjang frame. Maksimum 65536 byte per frame. Frame nol terautentikasi wajib terakhir dan langsung diikuti EOF. File kosong tetap memiliki frame akhir.
+
+## Verifikasi
+
+Jalankan `cargo test --release --locked` dan `cargo clippy --all-targets --locked -- -D warnings` di direktori ini.
