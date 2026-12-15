@@ -48,3 +48,10 @@ KPGF memakai DEK 32 byte. Nonce tiap frame terdiri dari prefix dan indeks u64 mu
 ## Verifikasi
 
 Jalankan `cargo test --release --locked` dan `cargo clippy --all-targets --locked -- -D warnings` di direktori ini.
+
+## Dokumentasi keamanan dan format v1
+
+- [Model ancaman dan batas kepercayaan](docs/threat-model.md)
+- [Pemilihan penyedia kriptografi](docs/crypto-provider.md)
+- [Spesifikasi payload KPGF](docs/payload-spec.md)
+- [Spesifikasi envelope KPGE, public key KPGP dan recovery KPGR](docs/envelope-spec.md)
