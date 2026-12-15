@@ -1,1 +1,7 @@
 /target
+
+# Local example outputs (tracked test vectors remain versioned)
+/*.kpgr
+/*.kpgp
+/*.kpge
+/*.kpgf

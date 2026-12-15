@@ -23,3 +23,6 @@ harness = false
 [[example]]
 name = "fuzz_stdin"
 path = "fuzz/parse.rs"
+
+[dev-dependencies]
+rpassword = "7"

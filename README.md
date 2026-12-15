@@ -88,3 +88,20 @@ cargo +nightly fuzz run payload -- -runs=10000 -max_len=131200
 ~~~
 
 Corpus kerja terpisah dari fixture. Seed valid mencapai kedua frame data dan terminator. Mutasi dapat menguji kegagalan setelah frame pertama berhasil diautentikasi.
+
+## Enkripsi file dari PowerShell
+
+Jalankan dari root proyek di direktori tepercaya. Ganti `laporan.pdf` dengan file asli.
+Jalankan keygen sekali dan simpan kata sandi kuat di pengelola kata sandi.
+
+```powershell
+cargo run --release --example file -- keygen publik.kpgp pribadi.kpgr
+cargo run --release --example file -- encrypt publik.kpgp laporan.pdf laporan.kpgf laporan.kpge
+cargo run --release --example file -- verify pribadi.kpgr laporan.kpgf laporan.kpge
+cargo run --release --example file -- decrypt pribadi.kpgr laporan.kpgf laporan.kpge hasil.pdf
+```
+
+- Bagikan hanya kunci publik KPGP. Konfirmasi fingerprint penerima melalui kanal tepercaya sebelum enkripsi. Lindungi cadangan KPGR dan kata sandinya secara terpisah.
+- Simpan payload KPGF dan envelope KPGE berpasangan. Enkripsi memakai DEK baru per file. Setiap keluaran disimpan terpisah tanpa menimpa file lama. Jika operasi kedua gagal, file pertama bisa sudah tersimpan.
+- `verify` memeriksa semua frame hingga penanda akhir tanpa menyimpan plaintext. Pemeriksaan ini tidak membuktikan identitas pengirim.
+- `decrypt` juga memeriksa integritas. File hasil muncul setelah verifikasi berhasil. Jika proses terhenti mendadak, file sementara berisi plaintext bisa tertinggal. Pertahankan file asli sampai hasil pemulihan diperiksa.

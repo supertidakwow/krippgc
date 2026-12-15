@@ -24,6 +24,6 @@ pub use identity::{
 mod random;
 use random::random;
 pub use recovery::{export_encrypted_identity, import_encrypted_identity};
-pub use stream::{decrypt_file, decrypt_file_atomic, encrypt_file};
+pub use stream::{decrypt_file, decrypt_file_atomic, encrypt_file, verify_file};
 use zeroize::Zeroizing;
 type Secret = Zeroizing<[u8; 32]>;

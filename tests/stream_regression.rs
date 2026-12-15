@@ -93,3 +93,30 @@ fn v1_known_answer() -> Result<()> {
     assert_eq!(plaintext, b"firstsecond");
     Ok(())
 }
+
+#[test]
+fn verify_disk_stream_rejects_wrong_key_and_damaged_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("data.kpgf");
+    let key = try_generate_file_key().unwrap();
+    for n in [0, 65536, 131073] {
+        encrypt_file(
+            io::repeat(42).take(n),
+            fs::File::create(&path).unwrap(),
+            &key,
+        )
+        .unwrap();
+        verify_file(fs::File::open(&path).unwrap(), &key).unwrap();
+        let mut data = fs::read(&path).unwrap();
+        assert_eq!(&data[..5], b"KPGF\x01");
+        assert!(verify_file(&data[..], &generate_file_key()).is_err());
+        for i in [0, 4, 5, 25, data.len() - 1] {
+            data[i] ^= 1;
+            assert!(verify_file(&data[..], &key).is_err());
+            data[i] ^= 1;
+        }
+        assert!(verify_file(&data[..data.len() - 20], &key).is_err());
+        data.push(0);
+        assert!(verify_file(&data[..], &key).is_err());
+    }
+}
