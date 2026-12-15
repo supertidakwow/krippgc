@@ -55,3 +55,12 @@ Jalankan `cargo test --release --locked` dan `cargo clippy --all-targets --locke
 - [Pemilihan penyedia kriptografi](docs/crypto-provider.md)
 - [Spesifikasi payload KPGF](docs/payload-spec.md)
 - [Spesifikasi envelope KPGE, public key KPGP dan recovery KPGR](docs/envelope-spec.md)
+
+## Struktur dan pengembangan
+
+API tingkat crate tetap tersedia. Modul publik mencakup `identity`, `envelope`, `stream`, `recovery` dan `error`. Modul internal `kem` menangani X-Wing dan derivasi KEK. Modul internal `format` menyatukan header v1 serta encoding dan decoding record kunci.
+
+- `cargo run --example roundtrip` menjalankan contoh enkripsi dan dekripsi.
+- `cargo bench --bench stream` mengukur throughput enkripsi 16 MiB tanpa I/O disk.
+- `cargo run --example fuzz_stdin < input.bin` memeriksa satu input biner hingga 1 MiB. Harness ini menguji penolakan awal parser dengan kunci acak. Gunakan tes integrasi untuk jalur dengan autentikasi valid.
+- `cargo doc --no-deps` membangun dokumentasi API dari komentar Rustdoc.

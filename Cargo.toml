@@ -14,3 +14,11 @@ zeroize = "1"
 thiserror = "2"
 x-wing = { version = "=0.1.1", features = ["zeroize", "getrandom"] }
 x25519-dalek = "3"
+
+[[bench]]
+name = "stream"
+harness = false
+
+[[example]]
+name = "fuzz_stdin"
+path = "fuzz/parse.rs"

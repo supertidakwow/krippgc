@@ -1,0 +1,37 @@
+use crate::format::{CHUNK, FILE, aad, nonce};
+use crate::random;
+use crate::{Error, FileKey, Result};
+use chacha20poly1305::{
+    XChaCha20Poly1305 as Cipher,
+    aead::{AeadInPlace, KeyInit},
+};
+use std::io::{Read, Write};
+use zeroize::Zeroizing;
+/// Writes authenticated frames and a mandatory authenticated end marker.
+pub fn encrypt_file(mut input: impl Read, mut output: impl Write, dek: &FileKey) -> Result<()> {
+    let cipher = Cipher::new((&*dek.0).into());
+    let prefix = random::<16>();
+    output.write_all(FILE)?;
+    output.write_all(&prefix)?;
+    let mut buf = Zeroizing::new(vec![0; CHUNK]);
+    for index in 0..=u64::MAX {
+        // A short read is valid data. Only EOF emits the authenticated terminator.
+        let n = loop {
+            match input.read(&mut buf) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                r => break r?,
+            }
+        };
+        let size = n as u32;
+        let tag = cipher
+            .encrypt_in_place_detached((&nonce(&prefix, index)).into(), &aad(size), &mut buf[..n])
+            .map_err(|_| Error::Authentication)?;
+        output.write_all(&size.to_be_bytes())?;
+        output.write_all(&buf[..n])?;
+        output.write_all(&tag)?;
+        if n == 0 {
+            return Ok(output.flush()?);
+        }
+    }
+    Err(Error::Format)
+}
