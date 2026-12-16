@@ -99,3 +99,5 @@ flutter test --no-pub -r expanded --dart-define=FRESH_DEVICE=true test/duodle_pr
 ~~~
 
 Kedua probe yang lulus mencatat keterbatasan mock. Setelah integrasi, ubah ekspektasi menjadi penyimpanan terenkripsi dan login persisten.
+
+Lihat juga [validasi KAT, tampering, fuzzing, performa dan security review](validation.md).
