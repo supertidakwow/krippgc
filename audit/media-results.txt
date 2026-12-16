@@ -1,0 +1,12 @@
+1  Distinct identities, local encrypted backups and public directory OK
+alice-private.jpg 21739 21800 1 30c314ae8f709978721db05a9c92bf8e6bc921d3d141c84878629a02cd345832
+alice-shared.jpg 22573 22634 2 ecfc9754360d0d45308cf4f0037fdb95841229475b714549d7e16485ed15ca58
+bob-private.jpg 20525 20586 1 4ce02bd0c3fb5d3eb5331d2268ee893bba8b996ae94638c4da5fe65dc8c52006
+bob-shared.jpg 23014 23075 2 0c7369754ba2dfc96b2c96dec6d2fcec3b09fff5ec48d8d8894fe59f05e9604c
+2  Private and shared JPEGs both ways OK. Wrong envelopes rejected
+clip.mp4 266735 266876 1 a7087476732dce675c17cc7a5c6666de36c70a2a35611e387ee2845d89ec37b9
+sound.wav 288078 288219 1 3311b0492a45a41e03dabef80c0f1e5324cd06b48adc2fdd38ae78ed2cfba767
+3  MP4 + WAV OK. Truncation, modified tag and payload mismatch rejected
+LIMIT  Valid pair from unknown sender passes integrity verification
+Server inventory ['alice-private.jpg.kpgf', 'alice-private.jpg.kpgf.1.kpge', 'alice-shared.jpg.kpgf', 'alice-shared.jpg.kpgf.1.kpge', 'alice-shared.jpg.kpgf.2.kpge', 'alice.kpgp', 'backup.kpgr', 'bob-private.jpg.kpgf', 'bob-private.jpg.kpgf.1.kpge', 'bob-shared.jpg.kpgf', 'bob-shared.jpg.kpgf.1.kpge', 'bob-shared.jpg.kpgf.2.kpge', 'bob.kpgp', 'clip.mp4.kpgf', 'clip.mp4.kpgf.1.kpge', 'sound.wav.kpgf', 'sound.wav.kpgf.1.kpge']
+4  Recovery OK. Fingerprint and original access preserved

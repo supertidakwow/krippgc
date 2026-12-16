@@ -2,6 +2,8 @@
 
 Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit. Tidak memerlukan Flutter.
 
+[Audit E2EE media dan empat skenario Alice–Bob](docs/e2ee-audit.md)
+
 [Panduan teknis, diagram alur dan empat skenario Alice–Bob](docs/technical-overview.md)
 
 ## Mulai dari terminal
