@@ -5,3 +5,7 @@
 /*.kpgp
 /*.kpge
 /*.kpgf
+
+# Unencrypted recovery credentials and local identity backups
+*.kpgk
+*.kpgr

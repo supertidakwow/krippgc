@@ -1,4 +1,5 @@
 //! Encrypt and verify individual files with detached envelopes in trusted directories.
+mod backup;
 mod guide;
 mod progress;
 mod sharing;
@@ -83,9 +84,26 @@ fn cli() -> clap::Command {
                 "Baca kunci file terbungkus yang sesuai (.kpge)",
             ))
     };
+    let recovery = |name: &'static str, about: &'static str| {
+        Command::new(name)
+            .about(about)
+            .arg(path("backup", "Baca cadangan hasil ekspor (.kpgr)"))
+            .arg(path("recovery-key", "Baca kunci pemulihan rahasia (.kpgk)"))
+    };
     Command::new("krippgc").subcommand_required(true).arg_required_else_help(true)
         .about("KripPGC | Enkripsi dan verifikasi file")
         .after_help(format!("{}\n\nJalankan tanpa argumen untuk menu. Gunakan --help setelah nama perintah untuk melihat parameter. Tujuan harus berupa file baru.", guide::EXTENSIONS))
+        .subcommand(Command::new("recovery-key").about("Buat kunci pemulihan 256 bit tanpa enkripsi. Pilih penyimpanan pribadi")
+            .arg(path("new-key","Tulis kunci rahasia, misalnya pemulihan.kpgk")))
+        .subcommand(Command::new("export").about("Cadangkan identitas sebelum lupa kata sandi")
+            .arg(path("identity","Baca identitas berkata sandi (.kpgr)"))
+            .arg(path("recovery-key","Baca kunci pemulihan (.kpgk)"))
+            .arg(path("new-backup","Tulis cadangan di lokasi terpisah dari kunci (.kpgr)")))
+        .subcommand(recovery("import","Pulihkan identitas dengan kata sandi baru")
+            .arg(path("new-identity","Tulis identitas hasil pemulihan (.kpgr)")))
+        .subcommand(recovery("rotate","Ganti kunci pemulihan dan cadangan. Pasangan lama tetap berlaku")
+            .arg(path("new-key","Tulis kunci baru di tempat aman, misalnya baru.kpgk"))
+            .arg(path("new-backup","Tulis cadangan baru terpisah dari kunci (.kpgr)")))
         .subcommand(Command::new("keygen").about("Buat identitas penerima dengan kata sandi")
             .arg(path("public-key", "Tulis kunci publik (.kpgp)"))
             .arg(path("identity", "Tulis identitas pribadi terenkripsi (.kpgr)")))
@@ -135,7 +153,10 @@ fn run() -> Outcome<()> {
 
 fn is_output(command: &str, name: &str) -> bool {
     command == "keygen"
-        || matches!(name, "output" | "new-envelope")
+        || matches!(
+            name,
+            "output" | "new-envelope" | "new-key" | "new-backup" | "new-identity"
+        )
         || (command == "multi" && name == "payload")
         || (command == "encrypt" && matches!(name, "payload" | "envelope"))
 }
@@ -179,11 +200,20 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             );
         }
     }
-    if !matches!(command, "encrypt" | "multi") {
+    if matches!(command, "verify" | "decrypt" | "rewrap" | "export") {
         println!("Ketik kata sandi lalu tekan Enter. Karakter tidak tampil di layar.");
     }
     let start = std::time::Instant::now();
     match command {
+        "recovery-key" => backup::generate(path("new-key"))?,
+        "export" => backup::export(path("identity"), path("recovery-key"), path("new-backup"))?,
+        "import" => backup::restore(path("backup"), path("recovery-key"), path("new-identity"))?,
+        "rotate" => backup::rotate(
+            path("backup"),
+            path("recovery-key"),
+            path("new-key"),
+            path("new-backup"),
+        )?,
         "keygen" => {
             let public = path("public-key");
             let backup = path("identity");
@@ -192,17 +222,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             }
             let mut pk = stage(public)?;
             let mut secret = stage(backup)?;
-            println!(
-                "Simpan kata sandi kuat di pengelola kata sandi. Jika hilang, identitas tidak bisa dipulihkan."
-            );
-            let password = Zeroizing::new(rpassword::prompt_password("Kata sandi baru: ")?);
-            if password.is_empty() {
-                return Err("Kata sandi wajib diisi.".into());
-            }
-            let confirm = Zeroizing::new(rpassword::prompt_password("Ulangi kata sandi: ")?);
-            if password != confirm {
-                return Err("Kata sandi berbeda".into());
-            }
+            let password = backup::new_password()?;
             let id = try_generate_identity()?;
             let key = get_public_key(&id);
             secret.write_all(&export_encrypted_identity(&id, password.as_bytes())?)?;
@@ -211,7 +231,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             publish(pk, public)?;
             fingerprint(&key);
             println!(
-                "Bagikan hanya kunci publik .kpgp. Simpan .kpgr secara pribadi. Selanjutnya pilih 2 untuk enkripsi."
+                "Bagikan hanya kunci publik .kpgp. Simpan .kpgr secara pribadi. Pilih 8 lalu 9 untuk menyiapkan pemulihan atau 2 untuk enkripsi."
             );
         }
         "encrypt" => {

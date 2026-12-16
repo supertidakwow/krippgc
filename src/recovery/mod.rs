@@ -1,10 +1,15 @@
 //! Password-protected identity backups with a fixed Argon2id v1 profile.
 mod export;
 mod import;
+mod key;
 use crate::{Error, Result, Secret};
 use argon2::{Algorithm, Argon2, Params, Version};
 pub use export::export_encrypted_identity;
 pub use import::import_encrypted_identity;
+pub use key::{
+    RecoveryKey, export_identity_with_key, generate_recovery_key, import_identity_with_key,
+    rotate_recovery_key,
+};
 use zeroize::Zeroizing;
 fn password_key(password: &[u8], salt: &[u8]) -> Result<Secret> {
     if password.is_empty() {

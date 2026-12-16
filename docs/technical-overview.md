@@ -142,3 +142,5 @@ Alice menjalankan dua perintah pertama. Bob menjalankan perintah terakhir setela
 - Semua pemegang DEK dapat memberikan akses lagi. Rewrap mempertahankan akses lama. Untuk membatasi akses ke versi baru, enkripsi ulang dengan DEK baru bagi penerima yang masih diizinkan. Salinan lama tetap dapat dibuka pemegang kunci lama.
 - Integritas tidak membuktikan identitas pengirim. Nama file, ukuran dan fingerprint penerima dapat terlihat.
 - Versi ini belum diaudit secara independen. Baca [model ancaman](threat-model.md), [keputusan provider](crypto-provider.md), [format payload](payload-spec.md) dan [format envelope](envelope-spec.md).
+
+Lihat juga [Pemulihan identitas dan rotasi kunci](recovery.md).

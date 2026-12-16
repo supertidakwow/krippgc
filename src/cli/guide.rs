@@ -4,7 +4,8 @@ use std::{ffi::OsString, io, path::Path};
 
 pub(super) const EXTENSIONS: &str = "Panduan ekstensi KripPGC
   .kpgp  Kunci publik penerima. Bagikan kepada pengirim untuk enkripsi.
-  .kpgr  Identitas pribadi terenkripsi. Simpan sendiri dan jaga kata sandinya.
+  .kpgr  Identitas terenkripsi dengan kata sandi atau cadangan dengan kunci.
+  .kpgk  Kunci pemulihan tanpa enkripsi. Simpan terpisah dari cadangan.
   .kpgf  Isi file terenkripsi. Kirim bersama .kpge dari enkripsi yang sama.
   .kpge  Kunci file yang dibungkus untuk penerima. Simpan bersama .kpgf.
 
@@ -38,9 +39,9 @@ pub(super) fn menu() -> Outcome<()> {
     );
     loop {
         println!(
-            "\n  1  Buat identitas    → kunci publik dan identitas pribadi\n  2  Enkripsi file     → dua file untuk dikirim bersama\n  3  Cek integritas    → periksa tanpa menyimpan hasil\n  4  Dekripsi file     → pulihkan ke file baru\n  5  Arti ekstensi     → .kpgp, .kpgr, .kpgf, .kpge\n  6  Banyak penerima   → satu .kpgf dan satu .kpge per penerima\n  7  Tambah penerima   → buat .kpge baru untuk .kpgf lama\n  0  Keluar"
+            "\n  1  Buat identitas    → kunci publik dan identitas pribadi\n  2  Enkripsi file     → dua file untuk dikirim bersama\n  3  Cek integritas    → periksa tanpa menyimpan hasil\n  4  Dekripsi file     → pulihkan ke file baru\n  5  Arti ekstensi     → .kpgp, .kpgr, .kpgf, .kpge, .kpgk\n  6  Banyak penerima   → satu .kpgf dan satu .kpge per penerima\n  7  Tambah penerima   → buat .kpge baru untuk .kpgf lama\n  8  Buat kunci pemulihan    → rahasia .kpgk\n  9  Ekspor identitas        → cadangan untuk pemulihan\n 10  Impor cadangan          → identitas dengan kata sandi baru\n 11  Rotasi kunci pemulihan  → pasangan kunci dan cadangan baru\n  0  Keluar"
         );
-        let command = match ask("Pilih 0–7")?.as_str() {
+        let command = match ask("Pilih 0–11")?.as_str() {
             "1" => "keygen",
             "2" => "encrypt",
             "3" => "verify",
@@ -51,9 +52,13 @@ pub(super) fn menu() -> Outcome<()> {
             }
             "6" => "multi",
             "7" => "rewrap",
+            "8" => "recovery-key",
+            "9" => "export",
+            "10" => "import",
+            "11" => "rotate",
             "0" => return Ok(()),
             _ => {
-                println!("Masukkan angka 0 sampai 7.");
+                println!("Masukkan angka 0 sampai 11.");
                 continue;
             }
         };
@@ -68,6 +73,9 @@ pub(super) fn menu() -> Outcome<()> {
 
 fn suggestion(command: &str, name: &str, base: &str) -> String {
     match name {
+        "new-backup" if command == "rotate" => "cadangan-baru.kpgr".into(),
+        "new-backup" | "backup" => "cadangan.kpgr".into(),
+        "new-identity" => "pulih.kpgr".into(),
         "identity" => "pribadi.kpgr".into(),
         "public-key" if command != "rewrap" => "publik.kpgp".into(),
         "new-envelope" => format!("{base}.baru.kpge"),

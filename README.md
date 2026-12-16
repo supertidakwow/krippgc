@@ -48,6 +48,12 @@ cargo run --release -- rewrap --identity ana.kpgr --payload laporan.kpgf --envel
 
 Kirim Cici `laporan.kpgf` dan `cici.kpge`. Akses Ana dan Budi tetap berlaku. Setiap penerima yang dapat membuka file juga dapat membagikan ulang akses. Jika penyimpanan gagal di tengah proses multi, sebagian envelope mungkin sudah tersimpan. Bagikan hasil hanya setelah seluruh proses sukses.
 
+## Pemulihan identitas
+
+Siapkan pemulihan selagi kata sandi masih tersedia. Gunakan **8** untuk membuat kunci rahasia `.kpgk`, lalu **9** untuk mengekspor cadangan terenkripsi `.kpgr`. Simpan keduanya di tempat terpisah. Pilih **10** untuk memulihkan identitas dengan kata sandi baru. Pilih **11** untuk mengganti pasangan kunci pemulihan dan cadangan. Pasangan lama tetap berlaku.
+
+[Panduan pemulihan, rotasi dan contoh PowerShell](docs/recovery.md)
+
 ## Arti ekstensi file
 
 Pilih **5** di menu atau jalankan `cargo run --release -- --help` untuk melihat panduan ini di terminal.
@@ -55,7 +61,9 @@ Pilih **5** di menu atau jalankan `cargo run --release -- --help` untuk melihat 
 | Contoh file | Fungsi | Siapa yang menyimpannya? |
 |---|---|---|
 | `publik.kpgp` | Kunci publik untuk mengenkripsi file bagi penerima | Penerima membagikannya kepada pengirim |
-| `pribadi.kpgr` | Cadangan identitas pribadi yang dilindungi kata sandi | Hanya pemilik identitas. Simpan salinan cadangan di tempat aman |
+| `pemulihan.kpgk` | Kunci pemulihan tanpa enkripsi | Simpan offline dan terpisah dari cadangan |
+| `cadangan.kpgr` | Cadangan terenkripsi yang dibuka dengan .kpgk | Hanya pemilik identitas |
+| `pribadi.kpgr` | Identitas pribadi yang dilindungi kata sandi | Hanya pemilik identitas. Simpan salinan cadangan di tempat aman |
 | `laporan.pdf.kpgf` | Isi PDF yang telah dienkripsi | Pengirim mengirimkannya bersama file .kpge |
 | `laporan.pdf.kpge` | Kunci untuk membuka isi file, dibungkus khusus untuk penerima | Penerima menyimpannya bersama file .kpgf yang sesuai |
 
