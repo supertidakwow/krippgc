@@ -1,0 +1,18 @@
+[package]
+name = "krippgc_flutter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+krippgc = { path = "../../.." }
+flutter_rust_bridge = "=2.12.0"
+tempfile = "3"
+zeroize = "1"
+thiserror = "2"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
