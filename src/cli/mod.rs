@@ -1,0 +1,291 @@
+//! Encrypt and verify individual files with detached envelopes in trusted directories.
+mod guide;
+mod progress;
+use krippgc::*;
+use progress::Progress;
+use std::{
+    env,
+    fs::File,
+    io::{IsTerminal, Read, Write},
+    path::Path,
+};
+use tempfile::NamedTempFile;
+use zeroize::Zeroizing;
+
+type Outcome<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+// All v1 key records fit in 2 KiB. Never load the payload into memory.
+fn record(path: &Path) -> Outcome<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)?.take(2049).read_to_end(&mut bytes)?;
+    if bytes.len() > 2048 {
+        return Err("Record kunci terlalu besar".into());
+    }
+    Ok(bytes)
+}
+
+fn stage(path: &Path) -> Outcome<NamedTempFile> {
+    if path.try_exists()? {
+        return Err(format!("Tujuan sudah ada. Pilih nama baru untuk {}", path.display()).into());
+    }
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    Ok(NamedTempFile::new_in(dir).map_err(|e| {
+        format!(
+            "Periksa folder tujuan dan izin tulis {} — {e}",
+            dir.display()
+        )
+    })?)
+}
+
+fn publish(tmp: NamedTempFile, path: &Path) -> Outcome<()> {
+    tmp.as_file().sync_all()?;
+    let file = tmp.persist_noclobber(path)?;
+    println!(
+        "Tersimpan {} ({} byte)",
+        path.display(),
+        file.metadata()?.len()
+    );
+    Ok(())
+}
+
+fn fingerprint(pk: &PublicKey) {
+    print!("Fingerprint SHA-256  ");
+    for byte in get_key_fingerprint(pk) {
+        print!("{byte:02x}");
+    }
+    println!();
+}
+
+fn cli() -> clap::Command {
+    use clap::{Arg, Command};
+    let path = |name: &'static str, help: &'static str| {
+        Arg::new(name)
+            .long(name)
+            .value_name("PATH")
+            .required(true)
+            .help(help)
+            .value_parser(clap::builder::PathBufValueParser::new())
+    };
+    let read = |name: &'static str, about: &'static str| {
+        Command::new(name)
+            .about(about)
+            .arg(path(
+                "identity",
+                "Baca identitas pribadi terenkripsi (.kpgr)",
+            ))
+            .arg(path("payload", "Baca isi file terenkripsi (.kpgf)"))
+            .arg(path(
+                "envelope",
+                "Baca kunci file terbungkus yang sesuai (.kpge)",
+            ))
+    };
+    Command::new("krippgc").subcommand_required(true).arg_required_else_help(true)
+        .about("KripPGC | Enkripsi dan verifikasi file")
+        .after_help(format!("{}\n\nJalankan tanpa argumen untuk menu. Gunakan --help setelah nama perintah untuk melihat parameter. Tujuan harus berupa file baru.", guide::EXTENSIONS))
+        .subcommand(Command::new("keygen").about("Buat identitas penerima dengan kata sandi")
+            .arg(path("public-key", "Tulis kunci publik (.kpgp)"))
+            .arg(path("identity", "Tulis identitas pribadi terenkripsi (.kpgr)")))
+        .subcommand(Command::new("encrypt").about("Enkripsi satu file untuk penerima")
+            .arg(path("public-key", "Baca kunci publik penerima (.kpgp)"))
+            .arg(path("input", "Baca file asli"))
+            .arg(path("payload", "Tulis isi file terenkripsi (.kpgf)"))
+            .arg(path("envelope", "Tulis kunci file terbungkus (.kpge)")))
+        .subcommand(read("verify","Periksa integritas tanpa menyimpan isi file"))
+        .subcommand(read("decrypt","Verifikasi dan pulihkan file")
+            .arg(path("output","Tulis file hasil dekripsi setelah verifikasi")))
+}
+
+fn run() -> Outcome<()> {
+    let app = cli();
+    let mut args: Vec<_> = env::args_os().collect();
+    if args.len() == 1 && std::io::stdin().is_terminal() {
+        return guide::menu();
+    }
+    // Preserve the original positional syntax when no flags are present.
+    if let Some(sub) = args
+        .get(1)
+        .and_then(|s| s.to_str())
+        .and_then(|s| app.find_subcommand(s))
+        && args.len() == sub.get_arguments().count() + 2
+        && args[2..]
+            .iter()
+            .all(|s| !s.as_encoded_bytes().starts_with(b"-"))
+    {
+        let values = args.split_off(2);
+        for (arg, value) in sub.get_arguments().zip(values) {
+            args.push(format!("--{}", arg.get_id()).into());
+            args.push(value);
+        }
+    }
+    let matches = app.get_matches_from(args);
+    execute(&matches, false)
+}
+
+fn is_output(command: &str, name: &str) -> bool {
+    command == "keygen"
+        || name == "output"
+        || (command == "encrypt" && matches!(name, "payload" | "envelope"))
+}
+
+fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
+    let (command, options) = matches.subcommand().expect("required subcommand");
+    let path = |name: &str| {
+        Path::new(
+            options
+                .get_one::<std::path::PathBuf>(name)
+                .expect("required path"),
+        )
+    };
+    let app = cli();
+    let sub = app.find_subcommand(command).unwrap();
+    println!(
+        "\n{}  |  {}",
+        sub.get_about().unwrap(),
+        env::current_dir()?.display()
+    );
+    for arg in sub.get_arguments() {
+        let name = arg.get_id().as_str();
+        let file = path(name);
+        let label = arg.get_help().unwrap();
+        if is_output(command, name) {
+            println!("  HASIL    {label}  →  {}", file.display());
+        } else {
+            let meta = file
+                .metadata()
+                .map_err(|e| format!("Periksa --{name} {} — {e}", file.display()))?;
+            if !meta.is_file() {
+                return Err(format!("--{name} harus menunjuk ke file, bukan folder.").into());
+            }
+            println!(
+                "  MASUKAN  {label}  ←  {} ({} byte)",
+                file.display(),
+                meta.len()
+            );
+        }
+    }
+    if command != "encrypt" {
+        println!("Ketik kata sandi lalu tekan Enter. Karakter tidak tampil di layar.");
+    }
+    let start = std::time::Instant::now();
+    match command {
+        "keygen" => {
+            let public = path("public-key");
+            let backup = path("identity");
+            if public == backup {
+                return Err("Gunakan dua nama file berbeda".into());
+            }
+            let mut pk = stage(public)?;
+            let mut secret = stage(backup)?;
+            println!(
+                "Simpan kata sandi kuat di pengelola kata sandi. Jika hilang, identitas tidak bisa dipulihkan."
+            );
+            let password = Zeroizing::new(rpassword::prompt_password("Kata sandi baru: ")?);
+            if password.is_empty() {
+                return Err("Kata sandi wajib diisi.".into());
+            }
+            let confirm = Zeroizing::new(rpassword::prompt_password("Ulangi kata sandi: ")?);
+            if password != confirm {
+                return Err("Kata sandi berbeda".into());
+            }
+            let id = try_generate_identity()?;
+            let key = get_public_key(&id);
+            secret.write_all(&export_encrypted_identity(&id, password.as_bytes())?)?;
+            pk.write_all(&key.to_bytes())?;
+            publish(secret, backup)?;
+            publish(pk, public)?;
+            fingerprint(&key);
+            println!(
+                "Bagikan hanya kunci publik .kpgp. Simpan .kpgr secara pribadi. Selanjutnya pilih 2 untuk enkripsi."
+            );
+        }
+        "encrypt" => {
+            let public = path("public-key");
+            let source = path("input");
+            let payload = path("payload");
+            let envelope = path("envelope");
+            if payload == envelope {
+                return Err("Gunakan dua nama file berbeda".into());
+            }
+            let pk = PublicKey::from_bytes(&record(public)?)
+                .map_err(|_| "Kunci publik tidak valid. Pilih file .kpgp milik penerima.")?;
+            fingerprint(&pk);
+            if guided
+                && !guide::confirm(
+                    "Sudah cocok dengan fingerprint penerima di kanal tepercaya? [y/N]",
+                )?
+            {
+                println!("Dibatalkan. Tidak ada file yang dibuat.");
+                return Ok(());
+            }
+            let mut data = stage(payload)?;
+            let mut wrapped = stage(envelope)?;
+            let key = try_generate_file_key()?;
+            wrapped.write_all(&wrap_file_key(&pk, &key)?)?;
+            println!("Enkripsi KPGF v1 | XChaCha20-Poly1305 | frame hingga 64 KiB");
+            encrypt_file(Progress::open(source)?, &mut data, &key)?;
+            publish(wrapped, envelope)?;
+            publish(data, payload)?;
+            println!(
+                "Kirim .kpgf dan .kpge bersama. File asli tetap ada. Penerima dapat memilih 3 untuk cek atau 4 untuk membuka."
+            );
+        }
+        "verify" => {
+            let backup = path("identity");
+            let payload = path("payload");
+            let envelope = path("envelope");
+            let key = unlock(backup, envelope)?;
+            println!("Memeriksa seluruh file tanpa menyimpan isinya...");
+            verify_file(Progress::open(payload)?, &key).map_err(payload_error)?;
+            println!("Integritas terverifikasi hingga akhir file");
+        }
+        "decrypt" => {
+            let backup = path("identity");
+            let payload = path("payload");
+            let envelope = path("envelope");
+            let output = path("output");
+            let mut tmp = stage(output)?;
+            let key = unlock(backup, envelope)?;
+            println!("Memulihkan dan memeriksa seluruh file...");
+            decrypt_file(Progress::open(payload)?, &mut tmp, &key).map_err(payload_error)?;
+            println!("Integritas terverifikasi hingga akhir file");
+            publish(tmp, output)?;
+            println!("File hasil dapat dibuka langsung. Lindungi isinya karena sudah didekripsi.");
+        }
+        _ => unreachable!(),
+    }
+    println!("Selesai dalam {:.2} detik", start.elapsed().as_secs_f64());
+    Ok(())
+}
+
+fn payload_error(err: Error) -> String {
+    format!(
+        "Periksa pasangan .kpgf dan .kpge serta kelengkapan file dan ruang disk. Proses gagal — {err}"
+    )
+}
+
+fn unlock(backup: &Path, envelope: &Path) -> Outcome<FileKey> {
+    let backup = record(backup)?;
+    let envelope = record(envelope)?;
+    if !backup.starts_with(b"KPGR") || !envelope.starts_with(b"KPGE") {
+        return Err("Periksa input. Identitas harus .kpgr dan kunci file harus .kpge.".into());
+    }
+    let password = Zeroizing::new(rpassword::prompt_password("Kata sandi identitas: ")?);
+    let id = import_encrypted_identity(&backup, password.as_bytes())
+        .map_err(|e| format!("Gagal membuka identitas. Periksa kata sandi dan file .kpgr — {e}"))?;
+    Ok(unwrap_file_key(&id, &envelope).map_err(|e| {
+        format!("Gagal membuka kunci file. Pastikan .kpge ditujukan untuk identitas ini — {e}")
+    })?)
+}
+
+pub fn start() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("Gagal — {err}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}

@@ -17,6 +17,8 @@ libcrux-traits = "=0.0.11"
 libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["mlkem768"] }
 x25519-dalek = "3"
 tempfile = "3"
+clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }
+rpassword = "7"
 
 [[bench]]
 name = "stream"
@@ -28,5 +30,3 @@ path = "fuzz/parse.rs"
 
 [dev-dependencies]
 x-wing = { version = "=0.1.1", features = ["zeroize"] }
-clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }
-rpassword = "7"

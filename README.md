@@ -2,6 +2,42 @@
 
 Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit. Tidak memerlukan Flutter.
 
+## Mulai dari terminal
+
+Buka PowerShell di folder proyek dengan Rust dan Cargo terpasang. Jalankan satu kali untuk membuka menu.
+
+```powershell
+cargo run --release
+```
+
+Untuk mencoba sendiri, gunakan salinan file kecil di folder pribadi. Lokasi relatif dihitung dari folder kerja yang tampil di menu. Tempel lokasi lengkap jika file berada di folder lain. Tekan Enter untuk menerima saran atau ketik `/batal` saat memilih lokasi.
+
+1. **Buat identitas** sekali. Simpan `publik.kpgp`, `pribadi.kpgr` dan catat fingerprint. Karakter kata sandi disembunyikan. Lindungi identitas pribadi dan simpan kata sandi secara terpisah.
+2. **Enkripsi file** dengan kunci publik tadi. Pilih misalnya `laporan.pdf`, cocokkan fingerprint, lalu ketik `y`. Simpan `laporan.pdf.kpgf` dan `laporan.pdf.kpge` bersama. File asli tetap ada.
+3. **Cek integritas** bila perlu. Pilih identitas pribadi dan kedua file dari langkah 2. Masukkan kata sandi. Tidak ada file baru yang ditulis.
+4. **Dekripsi file** dengan masukan yang sama untuk membuat `hasil-laporan.pdf`. Jika nama sudah dipakai, pilih nama baru. Tunggu pesan selesai sebelum membuka hasil.
+
+Untuk berbagi, gunakan kunci publik penerima dan cocokkan fingerprint melalui kanal tepercaya. Kirim kedua file dari langkah 2 kepada penerima. Jangan kirim identitas pribadi atau kata sandi.
+
+Ketik `0` untuk keluar. Di Windows, setelah build pertama kamu juga bisa menjalankan `.\target\release\krippgc.exe` dari PowerShell. Untuk otomatisasi, lihat [parameter CLI](#parameter). Perintah lama `cargo run --release --example file -- --help` tetap tersedia.
+
+## Arti ekstensi file
+
+Pilih **5** di menu atau jalankan `cargo run --release -- --help` untuk melihat panduan ini di terminal.
+
+| Contoh file | Fungsi | Siapa yang menyimpannya? |
+|---|---|---|
+| `publik.kpgp` | Kunci publik untuk mengenkripsi file bagi penerima | Penerima membagikannya kepada pengirim |
+| `pribadi.kpgr` | Cadangan identitas pribadi yang dilindungi kata sandi | Hanya pemilik identitas. Simpan salinan cadangan di tempat aman |
+| `laporan.pdf.kpgf` | Isi PDF yang telah dienkripsi | Pengirim mengirimkannya bersama file .kpge |
+| `laporan.pdf.kpge` | Kunci untuk membuka isi file, dibungkus khusus untuk penerima | Penerima menyimpannya bersama file .kpgf yang sesuai |
+
+Untuk memeriksa atau mendekripsi file, gunakan pasangan `.kpgf` dan `.kpge` dari enkripsi yang sama, identitas `.kpgr` penerima dan kata sandinya. Membuat identitas baru tidak memulihkan akses ke file lama.
+
+Pada `laporan.pdf.kpgf`, bagian `.pdf` membantu mengingat format asli. Nama file tetap terlihat. Mengganti ekstensi tidak mengubah isi file. Gunakan menu 4 untuk menghasilkan PDF yang bisa dibuka.
+
+## Menggunakan library Rust
+
 ```rust
 use krippgc::*;
 let alice = generate_identity();
@@ -127,11 +163,11 @@ flowchart TD
 Semua parameter pada tiap contoh wajib untuk perintah tersebut. Urutan opsi bebas. Gunakan tanda kutip untuk lokasi dengan spasi. Sintaks lama tanpa nama opsi tetap didukung. Jangan mencampur kedua cara.
 
 ```powershell
-cargo run --release --example file -- encrypt --help
-cargo run --release --example file -- keygen --public-key publik.kpgp --identity pribadi.kpgr
-cargo run --release --example file -- encrypt --public-key publik.kpgp --input laporan.pdf --payload laporan.kpgf --envelope laporan.kpge
-cargo run --release --example file -- verify --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge
-cargo run --release --example file -- decrypt --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge --output hasil.pdf
+cargo run --release -- encrypt --help
+cargo run --release -- keygen --public-key publik.kpgp --identity pribadi.kpgr
+cargo run --release -- encrypt --public-key publik.kpgp --input laporan.pdf --payload laporan.kpgf --envelope laporan.kpge
+cargo run --release -- verify --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge
+cargo run --release -- decrypt --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge --output hasil.pdf
 ```
 
 Pengirim mengirim pasangan `laporan.kpgf` dan `laporan.kpge`. Penerima dapat langsung menjalankan `decrypt` atau memilih `verify` untuk memeriksa integritas saja.
