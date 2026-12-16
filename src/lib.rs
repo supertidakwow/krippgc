@@ -13,8 +13,8 @@ pub mod stream;
 
 // Preserve the original crate-level API for downstream applications.
 pub use envelope::{
-    FileKey, generate_file_key, rewrap_file_key, try_generate_file_key, unwrap_file_key,
-    wrap_file_key,
+    FileKey, encrypt_for_recipients, generate_file_key, rewrap_file_key, try_generate_file_key,
+    unwrap_file_key, wrap_file_key, wrap_file_key_for_recipients,
 };
 pub use error::{Error, Result};
 pub use identity::{

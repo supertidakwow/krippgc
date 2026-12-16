@@ -39,3 +39,9 @@ Rewrap membuka envelope sumber lalu membungkus DEK yang sama untuk penerima baru
 KPGR berukuran **93 byte**. Isinya adalah magic KPGR pada 0..4, versi pada 4..5, salt acak 5..21, nonce acak 21..45, seed X-Wing terenkripsi 45..77 dan tag 77..93. Setiap ekspor memakai salt serta nonce baru.
 
 Turunkan kunci 32 byte dengan Argon2id versi 0x13, memori 65536 KiB, tiga iterasi, paralelisme satu, tanpa secret atau associated data Argon2. Gunakan byte password persis tanpa normalisasi. Password kosong ditolak. Enkripsi seed 32 byte menggunakan XChaCha20-Poly1305 dengan AAD berupa header 0..45. Saat impor, periksa ukuran dan versi sebelum KDF, autentikasi sebelum rekonstruksi identitas, lalu cocokkan fingerprint dengan nilai tepercaya. Password salah dan tag rusak sama-sama menghasilkan Authentication.
+
+## API beberapa penerima
+
+`encrypt_for_recipients` membuat satu DEK baru dan menulis satu KPGF. Hasilnya berupa daftar KPGE v1 sesuai urutan kunci publik. `wrap_file_key_for_recipients` membungkus DEK yang sudah tersedia dengan randomness baru per penerima. Daftar kosong dan fingerprint duplikat menghasilkan `Error::Format` sebelum payload ditulis. Buang keluaran parsial jika penulisan gagal.
+
+Gunakan `unwrap_file_key` dengan satu envelope yang sesuai. `rewrap_file_key` mengautentikasi envelope sumber tanpa membaca payload. CLI rewrap menambahkan pemeriksaan kecocokan dengan membuka DEK, memanggil `verify_file` sampai akhir payload, lalu menjalankan `wrap_file_key` untuk penerima baru.

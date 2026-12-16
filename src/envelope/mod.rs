@@ -1,4 +1,6 @@
 //! Detached envelopes let multiple recipients share one encrypted payload.
+mod multi;
+pub use multi::{encrypt_for_recipients, wrap_file_key_for_recipients};
 mod rewrap;
 mod unwrap;
 mod wrap;

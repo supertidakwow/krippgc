@@ -38,9 +38,9 @@ pub(super) fn menu() -> Outcome<()> {
     );
     loop {
         println!(
-            "\n  1  Buat identitas    → kunci publik dan identitas pribadi\n  2  Enkripsi file     → dua file untuk dikirim bersama\n  3  Cek integritas    → periksa tanpa menyimpan hasil\n  4  Dekripsi file     → pulihkan ke file baru\n  5  Arti ekstensi     → .kpgp, .kpgr, .kpgf, .kpge\n  0  Keluar"
+            "\n  1  Buat identitas    → kunci publik dan identitas pribadi\n  2  Enkripsi file     → dua file untuk dikirim bersama\n  3  Cek integritas    → periksa tanpa menyimpan hasil\n  4  Dekripsi file     → pulihkan ke file baru\n  5  Arti ekstensi     → .kpgp, .kpgr, .kpgf, .kpge\n  6  Banyak penerima   → satu .kpgf dan satu .kpge per penerima\n  7  Tambah penerima   → buat .kpge baru untuk .kpgf lama\n  0  Keluar"
         );
-        let command = match ask("Pilih 0–5")?.as_str() {
+        let command = match ask("Pilih 0–7")?.as_str() {
             "1" => "keygen",
             "2" => "encrypt",
             "3" => "verify",
@@ -49,9 +49,11 @@ pub(super) fn menu() -> Outcome<()> {
                 println!("\n{EXTENSIONS}");
                 continue;
             }
+            "6" => "multi",
+            "7" => "rewrap",
             "0" => return Ok(()),
             _ => {
-                println!("Masukkan angka 0 sampai 5.");
+                println!("Masukkan angka 0 sampai 7.");
                 continue;
             }
         };
@@ -67,8 +69,9 @@ pub(super) fn menu() -> Outcome<()> {
 fn suggestion(command: &str, name: &str, base: &str) -> String {
     match name {
         "identity" => "pribadi.kpgr".into(),
-        "public-key" => "publik.kpgp".into(),
-        "payload" if command == "encrypt" => format!("{base}.kpgf"),
+        "public-key" if command != "rewrap" => "publik.kpgp".into(),
+        "new-envelope" => format!("{base}.baru.kpge"),
+        "payload" if matches!(command, "encrypt" | "multi") => format!("{base}.kpgf"),
         "envelope" => format!("{base}.kpge"),
         "output" => {
             let path = Path::new(base);
@@ -94,6 +97,29 @@ fn collect(command: &str) -> Outcome<Option<Vec<OsString>>> {
     let mut base = String::new();
     for arg in sub.get_arguments() {
         let name = arg.get_id().as_str();
+        if name == "recipient" {
+            println!(
+                "Sertakan kunci publik sendiri jika ingin ikut membuka file. Tekan Enter setelah penerima terakhir."
+            );
+            let mut count = 0;
+            loop {
+                let value = ask(&format!("Kunci publik penerima {} (.kpgp)", count + 1))?;
+                if value == "/batal" {
+                    return Ok(None);
+                }
+                if value.is_empty() && count > 0 {
+                    break;
+                }
+                if !Path::new(&value).is_file() {
+                    println!("Pilih file .kpgp yang tersedia.");
+                    continue;
+                }
+                args.push("--recipient".into());
+                args.push(value.into());
+                count += 1;
+            }
+            continue;
+        }
         let default = suggestion(command, name, &base);
         let mut label = arg.get_help().unwrap().to_string();
         if !default.is_empty() {
@@ -124,7 +150,7 @@ fn collect(command: &str) -> Outcome<Option<Vec<OsString>>> {
             if name == "input" {
                 base.clone_from(&value);
             }
-            if name == "payload" && command != "encrypt" {
+            if name == "payload" && !matches!(command, "encrypt" | "multi") {
                 base = value.strip_suffix(".kpgf").unwrap_or(&value).to_owned();
             }
             args.push(format!("--{name}").into());

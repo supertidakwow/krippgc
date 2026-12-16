@@ -2,6 +2,8 @@
 
 Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit. Tidak memerlukan Flutter.
 
+[Panduan teknis, diagram alur dan empat skenario Alice–Bob](docs/technical-overview.md)
+
 ## Mulai dari terminal
 
 Buka PowerShell di folder proyek dengan Rust dan Cargo terpasang. Jalankan satu kali untuk membuka menu.
@@ -20,6 +22,31 @@ Untuk mencoba sendiri, gunakan salinan file kecil di folder pribadi. Lokasi rela
 Untuk berbagi, gunakan kunci publik penerima dan cocokkan fingerprint melalui kanal tepercaya. Kirim kedua file dari langkah 2 kepada penerima. Jangan kirim identitas pribadi atau kata sandi.
 
 Ketik `0` untuk keluar. Di Windows, setelah build pertama kamu juga bisa menjalankan `.\target\release\krippgc.exe` dari PowerShell. Untuk otomatisasi, lihat [parameter CLI](#parameter). Perintah lama `cargo run --release --example file -- --help` tetap tersedia.
+
+## Berbagi file dengan beberapa penerima
+
+**Menu 6** mengenkripsi satu file sekali. Pilih file asli dan tujuan, masukkan satu lokasi kunci publik per baris, lalu tekan Enter pada baris kosong. Masukkan juga kunci publikmu jika ingin bisa membuka file atau menambahkan penerima nanti. Cocokkan setiap fingerprint melalui kanal tepercaya sebelum menyetujui.
+
+Contoh PowerShell untuk Ana dan Budi (perintah langsung menganggap fingerprint sudah diverifikasi).
+
+```powershell
+cargo run --release -- multi --input laporan.pdf --payload laporan.kpgf --recipient ana.kpgp --recipient budi.kpgp
+```
+
+| Penerima | File bersama | Envelope sesuai urutan |
+|---|---|---|
+| Ana | `laporan.kpgf` | `laporan.kpgf.1.kpge` |
+| Budi | `laporan.kpgf` | `laporan.kpgf.2.kpge` |
+
+Kirim setiap orang kedua file pada barisnya. Untuk menu 3 atau 4, pilih identitas pribadi sendiri, file bersama dan masukkan nama envelope bernomor yang sesuai. Nomor hanya membantu memilih file. KripPGC memeriksa kunci dan autentikasi saat membukanya.
+
+**Menu 7** memungkinkan Ana memberi Cici akses setelah enkripsi. Ana memasukkan kata sandinya sendiri. Program memeriksa seluruh payload dan membuat satu envelope baru tanpa menulis ulang payload.
+
+```powershell
+cargo run --release -- rewrap --identity ana.kpgr --payload laporan.kpgf --envelope laporan.kpgf.1.kpge --public-key cici.kpgp --new-envelope cici.kpge
+```
+
+Kirim Cici `laporan.kpgf` dan `cici.kpge`. Akses Ana dan Budi tetap berlaku. Setiap penerima yang dapat membuka file juga dapat membagikan ulang akses. Jika penyimpanan gagal di tengah proses multi, sebagian envelope mungkin sudah tersimpan. Bagikan hasil hanya setelah seluruh proses sukses.
 
 ## Arti ekstensi file
 

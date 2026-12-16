@@ -1,6 +1,7 @@
 //! Encrypt and verify individual files with detached envelopes in trusted directories.
 mod guide;
 mod progress;
+mod sharing;
 use krippgc::*;
 use progress::Progress;
 use std::{
@@ -93,6 +94,14 @@ fn cli() -> clap::Command {
             .arg(path("input", "Baca file asli"))
             .arg(path("payload", "Tulis isi file terenkripsi (.kpgf)"))
             .arg(path("envelope", "Tulis kunci file terbungkus (.kpge)")))
+        .subcommand(Command::new("multi").about("Enkripsi sekali untuk beberapa penerima")
+            .arg(path("input","Baca file asli"))
+            .arg(path("payload","Tulis satu file terenkripsi (.kpgf)"))
+            .arg(path("recipient","Baca kunci publik (.kpgp), ulangi --recipient untuk setiap penerima").action(clap::ArgAction::Append))
+            .after_help("Envelope otomatis diberi akhiran .1.kpge, .2.kpge sesuai urutan penerima. Sertakan kunci publik sendiri jika ingin ikut membuka file."))
+        .subcommand(read("rewrap","Tambahkan akses dengan memeriksa file dan membungkus ulang kuncinya")
+            .arg(path("public-key","Baca kunci publik penerima baru (.kpgp)"))
+            .arg(path("new-envelope","Tulis envelope baru (.kpge)")))
         .subcommand(read("verify","Periksa integritas tanpa menyimpan isi file"))
         .subcommand(read("decrypt","Verifikasi dan pulihkan file")
             .arg(path("output","Tulis file hasil dekripsi setelah verifikasi")))
@@ -126,7 +135,8 @@ fn run() -> Outcome<()> {
 
 fn is_output(command: &str, name: &str) -> bool {
     command == "keygen"
-        || name == "output"
+        || matches!(name, "output" | "new-envelope")
+        || (command == "multi" && name == "payload")
         || (command == "encrypt" && matches!(name, "payload" | "envelope"))
 }
 
@@ -148,6 +158,9 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
     );
     for arg in sub.get_arguments() {
         let name = arg.get_id().as_str();
+        if name == "recipient" {
+            continue;
+        }
         let file = path(name);
         let label = arg.get_help().unwrap();
         if is_output(command, name) {
@@ -166,7 +179,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             );
         }
     }
-    if command != "encrypt" {
+    if !matches!(command, "encrypt" | "multi") {
         println!("Ketik kata sandi lalu tekan Enter. Karakter tidak tampil di layar.");
     }
     let start = std::time::Instant::now();
@@ -231,6 +244,26 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             println!(
                 "Kirim .kpgf dan .kpge bersama. File asli tetap ada. Penerima dapat memilih 3 untuk cek atau 4 untuk membuka."
             );
+        }
+        "multi" => sharing::multi(options, guided)?,
+        "rewrap" => {
+            let recipient = sharing::recipient(path("public-key"))?;
+            let output = path("new-envelope");
+            let mut tmp = stage(output)?;
+            if guided
+                && !guide::confirm(
+                    "Fingerprint penerima baru sudah cocok? Akses lama tetap berlaku. [y/N]",
+                )?
+            {
+                println!("Dibatalkan tanpa menyimpan hasil.");
+                return Ok(());
+            }
+            let key = unlock(path("identity"), path("envelope"))?;
+            println!("Memeriksa kecocokan envelope dengan file terenkripsi...");
+            verify_file(Progress::open(path("payload"))?, &key).map_err(payload_error)?;
+            tmp.write_all(&wrap_file_key(&recipient, &key)?)?;
+            publish(tmp, output)?;
+            println!("Kirim .kpge baru bersama .kpgf lama. Akses lama tetap berlaku.");
         }
         "verify" => {
             let backup = path("identity");
