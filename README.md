@@ -24,7 +24,7 @@ assert_eq!(plaintext, b"dokumen");
 # Ok::<(), krippgc::Error>(())
 ```
 
-Gunakan DEK baru per file. Simpan envelope bersama ciphertext sebagai dua objek terpisah. Bandingkan fingerprint SHA-256 lewat kanal tepercaya sebelum membungkus kunci. X-Wing draft 06 dari RustCrypto menggabungkan ML-KEM-768 dan X25519. Format ini tidak menyediakan tanda tangan pengirim. Rewrap tidak mencabut akses pemegang DEK atau envelope lama.
+Gunakan DEK baru per file. Simpan envelope bersama ciphertext sebagai dua objek terpisah. Bandingkan fingerprint SHA-256 lewat kanal tepercaya sebelum membungkus kunci. X-Wing draft 06 dari libcrux-kem menggabungkan ML-KEM-768 dan X25519. Format ini tidak menyediakan tanda tangan pengirim. Rewrap tidak mencabut akses pemegang DEK atau envelope lama.
 
 Untuk file besar, teruskan File atau BufReader dan BufWriter. Dekripsi menulis setiap blok setelah tag blok lolos. Tulis ke file sementara privat, hapus bila gagal, dan publikasikan hanya setelah hasil Ok agar potongan awal file yang terpotong tidak dianggap lengkap.
 
@@ -71,7 +71,7 @@ Gunakan `try_generate_identity()?` dan `try_generate_file_key()?` untuk menangan
 
 Setiap enkapsulasi X-Wing menggunakan 64 byte acak baru dari OS. Decapsulation menolak kontribusi X25519 nol. Pada ML-KEM, ciphertext yang berubah dapat menghasilkan rahasia pengganti. Keberhasilan verifikasi tag envelope wajib sebelum DEK dikembalikan. HKDF-SHA256 mengikat KEK pada header lengkap KPGE v1.
 
-Guard Zeroizing membersihkan buffer seed, DEK, randomness KEM, shared secret, KEK, area kerja Argon2 dan buffer stream saat dilepas. Kunci privat memakai fitur zeroize X-Wing. Ini tidak menjamin penghapusan semua salinan sementara dari register, stack atau memori internal provider. Pemanggil bertanggung jawab atas buffer password dan plaintext miliknya.
+Guard Zeroizing membersihkan buffer seed, DEK, randomness KEM, shared secret, KEK, area kerja Argon2 dan buffer stream saat dilepas. Kunci privat hasil ekspansi ada dalam Zeroizing selama identitas hidup. Ini tidak menjamin penghapusan semua salinan sementara dari register, stack atau memori internal provider. Pemanggil bertanggung jawab atas buffer password dan plaintext miliknya.
 
 ## Regresi format dan fuzzing
 
@@ -94,12 +94,47 @@ Corpus kerja terpisah dari fixture. Seed valid mencapai kedua frame data dan ter
 Jalankan dari root proyek di direktori tepercaya. Ganti `laporan.pdf` dengan file asli.
 Jalankan keygen sekali dan simpan kata sandi kuat di pengelola kata sandi.
 
-```powershell
-cargo run --release --example file -- keygen publik.kpgp pribadi.kpgr
-cargo run --release --example file -- encrypt publik.kpgp laporan.pdf laporan.kpgf laporan.kpge
-cargo run --release --example file -- verify pribadi.kpgr laporan.kpgf laporan.kpge
-cargo run --release --example file -- decrypt pribadi.kpgr laporan.kpgf laporan.kpge hasil.pdf
+### Alur file
+
+```mermaid
+flowchart TD
+    K["keygen + kata sandi"] --> P["publik.kpgp · bagikan ke pengirim"]
+    K --> I["pribadi.kpgr · simpan sendiri"]
+    P --> E["encrypt · buat DEK acak 256 bit"]
+    F["laporan.pdf"] --> E
+    E -->|XChaCha20-Poly1305| D["laporan.kpgf · isi terenkripsi"]
+    E -->|X-Wing + HKDF untuk kunci pembungkus| W["laporan.kpge · DEK terbungkus"]
+    I -->|kata sandi| U["Buka DEK"]
+    W --> U
+    U --> C{"Autentikasi semua frame dan akhir file"}
+    D --> C
+    C -->|verify berhasil| V["Status valid tanpa file hasil"]
+    C -->|decrypt berhasil| O["hasil.pdf"]
+    C -->|gagal| X["Berhenti tanpa menerbitkan hasil"]
 ```
+
+### Parameter
+
+| Parameter | Dibaca oleh | Ditulis oleh | Isi |
+|---|---|---|---|
+| `--public-key` | encrypt | keygen | Kunci publik penerima |
+| `--identity` | verify, decrypt | keygen | Identitas pribadi terlindung kata sandi |
+| `--input` | encrypt | — | File asli, format bebas |
+| `--payload` | verify, decrypt | encrypt | Isi file terenkripsi |
+| `--envelope` | verify, decrypt | encrypt | Kunci file terbungkus untuk penerima |
+| `--output` | — | decrypt | File hasil pemulihan |
+
+Semua parameter pada tiap contoh wajib untuk perintah tersebut. Urutan opsi bebas. Gunakan tanda kutip untuk lokasi dengan spasi. Sintaks lama tanpa nama opsi tetap didukung. Jangan mencampur kedua cara.
+
+```powershell
+cargo run --release --example file -- encrypt --help
+cargo run --release --example file -- keygen --public-key publik.kpgp --identity pribadi.kpgr
+cargo run --release --example file -- encrypt --public-key publik.kpgp --input laporan.pdf --payload laporan.kpgf --envelope laporan.kpge
+cargo run --release --example file -- verify --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge
+cargo run --release --example file -- decrypt --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge --output hasil.pdf
+```
+
+Pengirim mengirim pasangan `laporan.kpgf` dan `laporan.kpge`. Penerima dapat langsung menjalankan `decrypt` atau memilih `verify` untuk memeriksa integritas saja.
 
 - Bagikan hanya kunci publik KPGP. Konfirmasi fingerprint penerima melalui kanal tepercaya sebelum enkripsi. Lindungi cadangan KPGR dan kata sandinya secara terpisah.
 - Simpan payload KPGF dan envelope KPGE berpasangan. Enkripsi memakai DEK baru per file. Setiap keluaran disimpan terpisah tanpa menimpa file lama. Jika operasi kedua gagal, file pertama bisa sudah tersimpan.

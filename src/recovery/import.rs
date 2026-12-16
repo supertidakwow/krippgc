@@ -11,5 +11,5 @@ pub fn import_encrypted_identity(bytes: &[u8], password: &[u8]) -> Result<Identi
     }
     let key = password_key(password, &bytes[5..21])?;
     let seed = open(&bytes[..RECOVERY_HEADER], &bytes[RECOVERY_HEADER..], &key)?;
-    Ok(Identity((*seed).into()))
+    crate::kem::keypair(seed)
 }

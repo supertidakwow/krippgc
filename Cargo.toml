@@ -12,7 +12,9 @@ getrandom = "0.4"
 sha2 = "0.10"
 zeroize = "1"
 thiserror = "2"
-x-wing = { version = "=0.1.1", features = ["zeroize"] }
+libcrux-kem = "=0.0.12"
+libcrux-traits = "=0.0.11"
+libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["mlkem768"] }
 x25519-dalek = "3"
 tempfile = "3"
 
@@ -25,4 +27,6 @@ name = "fuzz_stdin"
 path = "fuzz/parse.rs"
 
 [dev-dependencies]
+x-wing = { version = "=0.1.1", features = ["zeroize"] }
+clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }
 rpassword = "7"

@@ -1,7 +1,7 @@
 //! Keep raw shared secrets internal to the encryption engine.
 mod hybrid;
 mod kdf;
-pub(crate) use hybrid::{decapsulate, encapsulate};
+pub(crate) use hybrid::{contributory, decapsulate, encapsulate, keypair};
 pub(crate) use kdf::derive;
 
 #[cfg(test)]

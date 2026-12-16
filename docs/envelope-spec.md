@@ -30,7 +30,7 @@ KEK = HKDF-Expand-SHA256(PRK, H, 32)
 record = H || C || T
 ~~~
 
-Salt HKDF tepat seperti tertulis, tanpa terminator NUL. Enkapsulasi dan nonce harus baru setiap wrap. Untuk unwrap, periksa struktur dan fingerprint identitas lokal, lakukan decapsulation dengan RejectNonContrib, turunkan KEK dari H asli dan verifikasi tag. Kembalikan DEK hanya setelah sukses. Fingerprint berbeda, kegagalan decapsulation atau tag salah menghasilkan Authentication. Record salah ukuran atau versi menghasilkan Format.
+Salt HKDF tepat seperti tertulis, tanpa terminator NUL. Enkapsulasi dan nonce harus baru setiap wrap. Untuk unwrap, periksa struktur dan fingerprint identitas lokal, lakukan decapsulation dengan penolakan kontribusi X25519 nol, turunkan KEK dari H asli dan verifikasi tag. Kembalikan DEK hanya setelah sukses. Fingerprint berbeda, kegagalan decapsulation atau tag salah menghasilkan Authentication. Record salah ukuran atau versi menghasilkan Format.
 
 Rewrap membuka envelope sumber lalu membungkus DEK yang sama untuk penerima baru dengan randomness baru. Verifikasi hasil sebelum mengganti salinan lama. Payload tidak berubah. Envelope tidak memuat ID file, hash payload, tanda tangan atau nomor revisi. Kecocokan DEK teruji ketika payload diautentikasi. Lihat [model ancaman](threat-model.md) untuk substitusi pasangan record dan pencabutan akses.
 
