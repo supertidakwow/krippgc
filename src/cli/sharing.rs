@@ -1,4 +1,4 @@
-use super::{Outcome, Progress, fingerprint, guide, publish, record, stage};
+use super::{Outcome, Progress, fingerprint, guide, publish_group, record, stage};
 use krippgc::{PublicKey, encrypt_for_recipients, get_key_fingerprint};
 use std::{
     io::Write,
@@ -49,10 +49,8 @@ pub(super) fn multi(options: &clap::ArgMatches, guided: bool) -> Outcome<()> {
     for ((file, _), bytes) in outputs.iter_mut().zip(envelopes) {
         file.write_all(&bytes)?;
     }
-    for (file, path) in outputs {
-        publish(file, &path)?;
-    }
-    publish(tmp, payload)?;
+    outputs.push((tmp, payload.clone()));
+    publish_group(outputs)?;
     println!("Kirim .kpgf yang sama dan hanya .kpge milik masing-masing penerima.");
     Ok(())
 }

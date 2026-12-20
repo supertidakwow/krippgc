@@ -6,6 +6,8 @@ Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit.
 
 [Audit E2EE media dan empat skenario Alice–Bob](docs/e2ee-audit.md)
 
+[Bukti penghapusan memori dan cara menguji sendiri](docs/zeroization.md)
+
 [Panduan teknis, diagram alur dan empat skenario Alice–Bob](docs/technical-overview.md)
 
 ## Mulai dari terminal
@@ -50,7 +52,7 @@ Kirim setiap orang kedua file pada barisnya. Untuk menu 3 atau 4, pilih identita
 cargo run --release -- rewrap --identity ana.kpgr --payload laporan.kpgf --envelope laporan.kpgf.1.kpge --public-key cici.kpgp --new-envelope cici.kpge
 ```
 
-Kirim Cici `laporan.kpgf` dan `cici.kpge`. Akses Ana dan Budi tetap berlaku. Setiap penerima yang dapat membuka file juga dapat membagikan ulang akses. Jika penyimpanan gagal di tengah proses multi, sebagian envelope mungkin sudah tersimpan. Bagikan hasil hanya setelah seluruh proses sukses.
+Kirim Cici `laporan.kpgf` dan `cici.kpge`. Akses Ana dan Budi tetap berlaku. Setiap penerima yang dapat membuka file juga dapat membagikan ulang akses. Bagikan hasil hanya setelah seluruh proses sukses.
 
 ## Pemulihan identitas
 
@@ -212,6 +214,6 @@ cargo run --release -- decrypt --identity pribadi.kpgr --payload laporan.kpgf --
 Pengirim mengirim pasangan `laporan.kpgf` dan `laporan.kpge`. Penerima dapat langsung menjalankan `decrypt` atau memilih `verify` untuk memeriksa integritas saja.
 
 - Bagikan hanya kunci publik KPGP. Konfirmasi fingerprint penerima melalui kanal tepercaya sebelum enkripsi. Lindungi cadangan KPGR dan kata sandinya secara terpisah.
-- Simpan payload KPGF dan envelope KPGE berpasangan. Enkripsi memakai DEK baru per file. Setiap keluaran disimpan terpisah tanpa menimpa file lama. Jika operasi kedua gagal, file pertama bisa sudah tersimpan.
+- Simpan payload KPGF dan envelope KPGE berpasangan. Enkripsi memakai DEK baru per file. Setiap keluaran disimpan terpisah tanpa menimpa file lama. CLI memeriksa tujuan melalui direktori induk kanonis. Untuk keygen, encrypt, multi dan rotate, jika publikasi gagal, CLI mencoba menghapus hasil yang baru dibuat oleh operasi itu. Gunakan direktori privat tanpa penulis lain. Ini bukan transaksi atomik lintas file. Periksa sisa file jika muncul peringatan pembersihan atau proses berhenti mendadak.
 - `verify` memeriksa semua frame hingga penanda akhir tanpa menyimpan plaintext. Pemeriksaan ini tidak membuktikan identitas pengirim.
 - `decrypt` juga memeriksa integritas. File hasil muncul setelah verifikasi berhasil. Jika proses terhenti mendadak, file sementara berisi plaintext bisa tertinggal. Pertahankan file asli sampai hasil pemulihan diperiksa.

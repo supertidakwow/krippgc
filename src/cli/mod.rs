@@ -2,6 +2,8 @@
 mod backup;
 mod guide;
 mod progress;
+mod publication;
+use publication::publish_group;
 mod sharing;
 use krippgc::*;
 use progress::Progress;
@@ -177,6 +179,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
         sub.get_about().unwrap(),
         env::current_dir()?.display()
     );
+    let mut destinations = std::collections::HashSet::new();
     for arg in sub.get_arguments() {
         let name = arg.get_id().as_str();
         if name == "recipient" {
@@ -185,6 +188,9 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
         let file = path(name);
         let label = arg.get_help().unwrap();
         if is_output(command, name) {
+            if !destinations.insert(publication::destination(file)?) {
+                return Err("Gunakan tujuan yang berbeda untuk setiap hasil.".into());
+            }
             println!("  HASIL    {label}  →  {}", file.display());
         } else {
             let meta = file
@@ -227,8 +233,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             let key = get_public_key(&id);
             secret.write_all(&export_encrypted_identity(&id, password.as_bytes())?)?;
             pk.write_all(&key.to_bytes())?;
-            publish(secret, backup)?;
-            publish(pk, public)?;
+            publish_group(vec![(secret, backup.into()), (pk, public.into())])?;
             fingerprint(&key);
             println!(
                 "Bagikan hanya kunci publik .kpgp. Simpan .kpgr secara pribadi. Pilih 8 lalu 9 untuk menyiapkan pemulihan atau 2 untuk enkripsi."
@@ -259,8 +264,7 @@ fn execute(matches: &clap::ArgMatches, guided: bool) -> Outcome<()> {
             wrapped.write_all(&wrap_file_key(&pk, &key)?)?;
             println!("Enkripsi KPGF v1 | XChaCha20-Poly1305 | frame hingga 64 KiB");
             encrypt_file(Progress::open(source)?, &mut data, &key)?;
-            publish(wrapped, envelope)?;
-            publish(data, payload)?;
+            publish_group(vec![(wrapped, envelope.into()), (data, payload.into())])?;
             println!(
                 "Kirim .kpgf dan .kpge bersama. File asli tetap ada. Penerima dapat memilih 3 untuk cek atau 4 untuk membuka."
             );

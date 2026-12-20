@@ -35,21 +35,24 @@ fn load(path: &Path) -> Outcome<RecoveryKey> {
         .map_err(|_| "Pilih file kunci pemulihan .kpgk yang valid.")?)
 }
 
-fn save_key(key: &RecoveryKey, path: &Path) -> Outcome<()> {
+fn stage_key(key: &RecoveryKey, path: &Path) -> Outcome<tempfile::NamedTempFile> {
     if path.extension().is_none_or(|ext| ext != "kpgk") {
         return Err("Gunakan ekstensi .kpgk untuk kunci rahasia.".into());
     }
     let mut file = stage(path)?;
     file.write_all(key.to_bytes().as_slice())?;
-    publish(file, path)?;
+    Ok(file)
+}
+
+fn warn_key() {
     println!(
         "RAHASIA — .kpgk tidak terenkripsi. Simpan terpisah dari cadangan dan jangan bagikan."
     );
-    Ok(())
 }
 
 pub(super) fn generate(path: &Path) -> Outcome<()> {
-    save_key(&generate_recovery_key()?, path)?;
+    publish(stage_key(&generate_recovery_key()?, path)?, path)?;
+    warn_key();
     println!("Lanjutkan ke menu 9. Kunci ini baru berguna setelah ekspor cadangan.");
     Ok(())
 }
@@ -95,8 +98,9 @@ pub(super) fn rotate(backup: &Path, key: &Path, new_key: &Path, out: &Path) -> O
     let check = import_identity_with_key(&bytes, &next)?;
     fingerprint(&get_public_key(&check));
     file.write_all(&bytes)?;
-    save_key(&next, new_key)?;
-    publish(file, out)?;
+    let secret = stage_key(&next, new_key)?;
+    super::publish_group(vec![(secret, new_key.into()), (file, out.into())])?;
+    warn_key();
     println!(
         "Pasangan baru terverifikasi. Pasangan lama tetap berlaku. Simpan keduanya sampai pemulihan baru berhasil diuji."
     );
