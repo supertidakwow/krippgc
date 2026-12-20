@@ -1,4 +1,4 @@
-//! Application-facing API. Media stays on disk, and file keys stay in Rust.
+//! Enkripsi file lokal. Kunci file tetap di Rust.
 use krippgc::{Error, Identity, PublicKey, RecoveryKey};
 use std::{fs::File, path::Path};
 use tempfile::NamedTempFile;
@@ -45,14 +45,21 @@ impl From<std::io::Error> for BridgeError {
     }
 }
 
+/// Identitas lokal dan data publik untuk berbagi.
 pub struct IdentityBundle {
+    /// Kunci publik KPGP untuk pengirim.
     pub public_key: Vec<u8>,
+    /// Cocokkan dengan pemilik kunci melalui kanal tepercaya.
     pub fingerprint: Vec<u8>,
+    /// Identitas pribadi KPGR yang dilindungi kata sandi.
     pub encrypted_identity: Vec<u8>,
 }
 
+/// Dua berkas yang diperlukan untuk pemulihan.
 pub struct RecoveryBundle {
+    /// Kunci KPGK tanpa enkripsi. Jangan kirim ke server.
     pub recovery_key: Vec<u8>,
+    /// Cadangan KPGR yang dibuka dengan KPGK pasangannya.
     pub encrypted_backup: Vec<u8>,
 }
 
@@ -82,18 +89,18 @@ fn publish(tmp: NamedTempFile, path: &Path) -> Result<(), BridgeError> {
     Ok(())
 }
 
-/// Create an identity protected by the exact password bytes provided.
+/// Buat identitas. Kata sandi harus berisi setidaknya satu byte.
 pub fn create_identity(password: Vec<u8>) -> Result<IdentityBundle, BridgeError> {
     let password = Zeroizing::new(password);
     bundle(&krippgc::try_generate_identity()?, &password)
 }
 
-/// Validate a KPGP record and return its 32-byte SHA-256 fingerprint.
+/// Periksa kunci publik KPGP dan hitung fingerprint SHA-256 (32 byte).
 pub fn fingerprint(public_key: Vec<u8>) -> Result<Vec<u8>, BridgeError> {
     Ok(krippgc::get_key_fingerprint(&PublicKey::from_bytes(&public_key)?).to_vec())
 }
 
-/// Return the public key of an authenticated password-protected identity.
+/// Buka identitas dengan kata sandi untuk mengambil kunci publiknya.
 pub fn identity_public_key(
     encrypted_identity: Vec<u8>,
     password: Vec<u8>,
@@ -103,8 +110,8 @@ pub fn identity_public_key(
     Ok(krippgc::get_public_key(&id).to_bytes())
 }
 
-/// Encrypt to a new local KPGF path and return one KPGE per recipient in input order.
-/// The caller verifies the recipients' fingerprints and persists the returned records.
+/// Tulis satu KPGF baru dan kembalikan satu KPGE per penerima sesuai urutan.
+/// Cocokkan fingerprint sebelum enkripsi. Simpan setiap KPGE untuk penerimanya.
 pub fn encrypt(
     input_path: String,
     payload_path: String,
@@ -122,7 +129,7 @@ pub fn encrypt(
     Ok(envelopes)
 }
 
-/// Authenticate a local KPGF with the given recipient envelope and identity.
+/// Periksa seluruh file tanpa menyimpan hasil dekripsi.
 pub fn verify(
     payload_path: String,
     envelope: Vec<u8>,
@@ -135,7 +142,7 @@ pub fn verify(
     Ok(krippgc::verify_file(File::open(payload_path)?, &key)?)
 }
 
-/// Publish plaintext to a new local path only after authenticating the complete payload.
+/// Simpan hasil ke file baru setelah seluruh isi lolos autentikasi.
 pub fn decrypt(
     payload_path: String,
     output_path: String,
@@ -152,7 +159,7 @@ pub fn decrypt(
     publish(tmp, path)
 }
 
-/// Verify the source payload and return a fresh KPGE for a new recipient.
+/// Periksa file lalu buat KPGE untuk penerima baru. Akses lama tetap berlaku.
 pub fn rewrap(
     payload_path: String,
     envelope: Vec<u8>,
@@ -168,7 +175,7 @@ pub fn rewrap(
     Ok(krippgc::wrap_file_key(&recipient, &key)?)
 }
 
-/// Create a paired KPGK secret and KPGR offline backup of an existing identity.
+/// Buat cadangan KPGR dan kunci KPGK. Simpan keduanya terpisah.
 pub fn export_recovery(
     encrypted_identity: Vec<u8>,
     password: Vec<u8>,
@@ -182,7 +189,7 @@ pub fn export_recovery(
     })
 }
 
-/// Restore the original identity using its KPGK, protected by new password bytes.
+/// Pulihkan identitas dari cadangan dan KPGK dengan kata sandi baru.
 pub fn restore_recovery(
     encrypted_backup: Vec<u8>,
     recovery_key: Vec<u8>,
@@ -197,7 +204,7 @@ pub fn restore_recovery(
     )
 }
 
-/// Return a fresh KPGK and backup. The previous pair retains access.
+/// Buat pasangan kunci dan cadangan baru. Pasangan lama tetap berlaku.
 pub fn rotate_recovery(
     encrypted_backup: Vec<u8>,
     recovery_key: Vec<u8>,

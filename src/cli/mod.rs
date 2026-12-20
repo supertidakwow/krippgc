@@ -1,4 +1,4 @@
-//! Encrypt and verify individual files with detached envelopes in trusted directories.
+//! Enkripsi dan verifikasi file di direktori pribadi.
 mod backup;
 mod guide;
 mod progress;
@@ -93,8 +93,8 @@ fn cli() -> clap::Command {
             .arg(path("recovery-key", "Baca kunci pemulihan rahasia (.kpgk)"))
     };
     Command::new("krippgc").subcommand_required(true).arg_required_else_help(true)
-        .about("KripPGC | Enkripsi dan verifikasi file")
-        .after_help(format!("{}\n\nJalankan tanpa argumen untuk menu. Gunakan --help setelah nama perintah untuk melihat parameter. Tujuan harus berupa file baru.", guide::EXTENSIONS))
+        .about("KripPGC | Enkripsi, periksa, dan buka file")
+        .after_help(format!("{}\n\nMulai dari folder krippgc\n  cargo run --release                      Buka menu di terminal\n  cargo run --release --example roundtrip  Coba data sementara\n  cargo run --release -- encrypt --help    Lihat parameter enkripsi\n\nGunakan nama baru untuk setiap file hasil.", guide::EXTENSIONS))
         .subcommand(Command::new("recovery-key").about("Buat kunci pemulihan 256 bit tanpa enkripsi. Pilih penyimpanan pribadi")
             .arg(path("new-key","Tulis kunci rahasia, misalnya pemulihan.kpgk")))
         .subcommand(Command::new("export").about("Cadangkan identitas sebelum lupa kata sandi")
@@ -106,10 +106,12 @@ fn cli() -> clap::Command {
         .subcommand(recovery("rotate","Ganti kunci pemulihan dan cadangan. Pasangan lama tetap berlaku")
             .arg(path("new-key","Tulis kunci baru di tempat aman, misalnya baru.kpgk"))
             .arg(path("new-backup","Tulis cadangan baru terpisah dari kunci (.kpgr)")))
-        .subcommand(Command::new("keygen").about("Buat identitas penerima dengan kata sandi")
+        .subcommand(Command::new("keygen").about("Buat kunci publik dan identitas pribadi")
+            .after_help("Contoh: krippgc keygen --public-key publik.kpgp --identity pribadi.kpgr\nBagikan hanya publik.kpgp. Simpan pribadi.kpgr dan kata sandinya.")
             .arg(path("public-key", "Tulis kunci publik (.kpgp)"))
             .arg(path("identity", "Tulis identitas pribadi terenkripsi (.kpgr)")))
-        .subcommand(Command::new("encrypt").about("Enkripsi satu file untuk penerima")
+        .subcommand(Command::new("encrypt").about("Enkripsi satu file untuk satu penerima")
+            .after_help("Contoh: krippgc encrypt --public-key publik.kpgp --input laporan.pdf --payload laporan.kpgf --envelope laporan.kpge\nPeriksa fingerprint penerima sebelum mengirim laporan.kpgf dan laporan.kpge.")
             .arg(path("public-key", "Baca kunci publik penerima (.kpgp)"))
             .arg(path("input", "Baca file asli"))
             .arg(path("payload", "Tulis isi file terenkripsi (.kpgf)"))
@@ -122,8 +124,10 @@ fn cli() -> clap::Command {
         .subcommand(read("rewrap","Tambahkan akses dengan memeriksa file dan membungkus ulang kuncinya")
             .arg(path("public-key","Baca kunci publik penerima baru (.kpgp)"))
             .arg(path("new-envelope","Tulis envelope baru (.kpge)")))
-        .subcommand(read("verify","Periksa integritas tanpa menyimpan isi file"))
+        .subcommand(read("verify","Periksa integritas tanpa menyimpan isi file")
+            .after_help("Contoh: krippgc verify --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge\nMasukkan kata sandi identitas saat diminta."))
         .subcommand(read("decrypt","Verifikasi dan pulihkan file")
+            .after_help("Contoh: krippgc decrypt --identity pribadi.kpgr --payload laporan.kpgf --envelope laporan.kpge --output hasil.pdf\nGunakan pasangan .kpgf dan .kpge dari enkripsi yang sama. Pilih nama hasil baru.")
             .arg(path("output","Tulis file hasil dekripsi setelah verifikasi")))
 }
 

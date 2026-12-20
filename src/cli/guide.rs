@@ -1,19 +1,16 @@
-//! Use the same argument descriptions and validation as the scripted CLI.
+//! Menu memakai parameter dan validasi yang sama dengan CLI.
 use super::{Outcome, Write, cli};
 use std::{ffi::OsString, io, path::Path};
 
-pub(super) const EXTENSIONS: &str = "Panduan ekstensi KripPGC
-  .kpgp  Kunci publik penerima. Bagikan kepada pengirim untuk enkripsi.
-  .kpgr  Identitas terenkripsi dengan kata sandi atau cadangan dengan kunci.
+pub(super) const EXTENSIONS: &str = "Panduan file
+  .kpgp  Kunci publik. Bagikan ke pengirim dan cocokkan fingerprint.
+  .kpgr  Identitas atau cadangan terenkripsi. Simpan sendiri.
   .kpgk  Kunci pemulihan tanpa enkripsi. Simpan terpisah dari cadangan.
-  .kpgf  Isi file terenkripsi. Kirim bersama .kpge dari enkripsi yang sama.
-  .kpge  Kunci file yang dibungkus untuk penerima. Simpan bersama .kpgf.
+  .kpgf  Isi file terenkripsi. Kirim bersama .kpge.
+  .kpge  Kunci file yang dibungkus khusus untuk satu penerima.
 
-Contoh pengiriman
-  laporan.pdf → laporan.pdf.kpgf + laporan.pdf.kpge
-Untuk memeriksa atau membuka, penerima perlu kedua file tersebut,
-identitas .kpgr miliknya dan kata sandi. Jangan kirim .kpgr atau kata sandi.
-Mengganti ekstensi saja tidak mengenkripsi atau membuka file.";
+Untuk membuka laporan.kpgf, gunakan laporan.kpge dari enkripsi yang sama,
+identitas .kpgr penerima dan kata sandinya. Jangan bagikan kata sandi.";
 
 fn ask(label: &str) -> Outcome<String> {
     print!("{label} > ");

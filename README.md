@@ -1,14 +1,27 @@
 # KripPGC
 
-Library Rust mandiri untuk enkripsi berkas hybrid. Versi awal ini belum diaudit. Tidak memerlukan Flutter.
+KripPGC mengenkripsi file di perangkat. Kamu bisa memakai terminal, Rust, atau Flutter. Versi ini belum diaudit secara independen.
+
+## Coba tanpa file pribadi
+
+Jalankan dari folder `krippgc` dengan Rust stable dan Cargo.
+
+```sh
+cargo run --release --example roundtrip
+```
+
+Demo membuat identitas sementara, mengenkripsi data contoh, lalu memeriksa hasilnya. Jika berhasil, log mencapai langkah **[10/10]**. Demo tidak membuat identitas permanen.
+
+| Tujuan | Cara menjalankan |
+|---|---|
+| Buka menu interaktif | `cargo run --release` |
+| Lihat semua perintah dan ekstensi | `cargo run --release -- --help` |
+| Lihat parameter enkripsi | `cargo run --release -- encrypt --help` |
+| Enkripsi file sendiri | [Contoh PowerShell](#enkripsi-file-dari-powershell) |
+
+**Yang dikirim** hanya file terenkripsi `.kpgf` dan `.kpge` milik penerima. Simpan identitas `.kpgr` secara pribadi. Pisahkan kunci pemulihan `.kpgk` dari cadangan.
 
 [Flutter Rust Bridge · panduan pemula dan kontrak API](docs/flutter-ffi.md)
-
-[Audit E2EE media dan empat skenario Alice–Bob](docs/e2ee-audit.md)
-
-[Bukti penghapusan memori dan cara menguji sendiri](docs/zeroization.md)
-
-[Panduan teknis, diagram alur dan empat skenario Alice–Bob](docs/technical-overview.md)
 
 ## Mulai dari terminal
 
@@ -81,14 +94,14 @@ Pada `laporan.pdf.kpgf`, bagian `.pdf` membantu mengingat format asli. Nama file
 
 ```rust
 use krippgc::*;
-let alice = generate_identity();
-let bob = generate_identity();
+let alice = try_generate_identity()?;
+let bob = try_generate_identity()?;
 let public = get_public_key(&alice);
 let fingerprint = get_key_fingerprint(&public);
 let recipient = PublicKey::from_bytes(&public.to_bytes())?;
 assert_eq!(fingerprint, get_key_fingerprint(&recipient));
 
-let dek = generate_file_key();
+let dek = try_generate_file_key()?;
 let envelope = wrap_file_key(&recipient, &dek)?;
 let mut ciphertext = Vec::new();
 encrypt_file(&b"dokumen"[..], &mut ciphertext, &dek)?;
@@ -168,7 +181,7 @@ Corpus kerja terpisah dari fixture. Seed valid mencapai kedua frame data dan ter
 
 ## Enkripsi file dari PowerShell
 
-Jalankan dari root proyek di direktori tepercaya. Ganti `laporan.pdf` dengan file asli.
+Contoh ini memakai satu identitas untuk mengirim dan membuka file sendiri. Jalankan dari folder proyek di komputer tepercaya. Ganti `laporan.pdf` dengan lokasi file yang ada. Untuk data pribadi, gunakan lokasi di luar repo untuk identitas, cadangan, dan hasil dekripsi.
 Jalankan keygen sekali dan simpan kata sandi kuat di pengelola kata sandi.
 
 ### Alur file
@@ -217,3 +230,11 @@ Pengirim mengirim pasangan `laporan.kpgf` dan `laporan.kpge`. Penerima dapat lan
 - Simpan payload KPGF dan envelope KPGE berpasangan. Enkripsi memakai DEK baru per file. Setiap keluaran disimpan terpisah tanpa menimpa file lama. CLI memeriksa tujuan melalui direktori induk kanonis. Untuk keygen, encrypt, multi dan rotate, jika publikasi gagal, CLI mencoba menghapus hasil yang baru dibuat oleh operasi itu. Gunakan direktori privat tanpa penulis lain. Ini bukan transaksi atomik lintas file. Periksa sisa file jika muncul peringatan pembersihan atau proses berhenti mendadak.
 - `verify` memeriksa semua frame hingga penanda akhir tanpa menyimpan plaintext. Pemeriksaan ini tidak membuktikan identitas pengirim.
 - `decrypt` juga memeriksa integritas. File hasil muncul setelah verifikasi berhasil. Jika proses terhenti mendadak, file sementara berisi plaintext bisa tertinggal. Pertahankan file asli sampai hasil pemulihan diperiksa.
+
+## Laporan dan panduan teknis
+
+[Audit E2EE media dan empat skenario Alice–Bob](docs/e2ee-audit.md)
+
+[Bukti penghapusan memori dan cara menguji sendiri](docs/zeroization.md)
+
+[Panduan teknis, diagram alur dan empat skenario Alice–Bob](docs/technical-overview.md)

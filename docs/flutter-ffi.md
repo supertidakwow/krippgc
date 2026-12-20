@@ -22,20 +22,27 @@ flowchart LR
 
 ## Menjalankan contoh
 
-Dari root repo pada Linux, dengan Rust dan Dart 3.13 atau lebih baru tersedia, jalankan:
+Buka folder krippgc. Siapkan Rust stable dan Dart 3.13 atau lebih baru. Jalankan tiga perintah ini di Windows atau Linux.
 
 ~~~sh
 cd bindings/flutter
 dart pub get
 cargo build --release --locked --manifest-path rust/Cargo.toml
-dart run bin/smoke.dart "$PWD/rust/target/release/libkrippgc_flutter.so"
 ~~~
 
-Contoh memakai file sintetis dan menghapus folder pengujian setelah selesai. Untuk Windows, jalankan perintah yang sama dari PowerShell dan gunakan path DLL yang dibangun untuk platform tersebut.
+Di Linux jalankan perintah ini.
+
+~~~sh
+dart run bin/smoke.dart rust/target/release/libkrippgc_flutter.so
+~~~
+
+Di Windows gunakan PowerShell.
 
 ~~~powershell
-dart run bin/smoke.dart "$PWD/rust/target/release/krippgc_flutter.dll"
+dart run bin/smoke.dart rust/target/release/krippgc_flutter.dll
 ~~~
+
+Jika muncul **Lulus**, uji identitas, enkripsi dan pemulihan berhasil. Demo membersihkan file sementara. Jalankan `dart run bin/smoke.dart --help` untuk melihat contoh perintah lagi.
 
 ## Memasang di proyek Flutter
 

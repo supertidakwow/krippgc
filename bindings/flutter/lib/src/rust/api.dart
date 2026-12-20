@@ -9,22 +9,22 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `bundle`, `publish`, `stage`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`
 
-/// Create an identity protected by the exact password bytes provided.
+/// Buat identitas. Kata sandi harus berisi setidaknya satu byte.
 Future<IdentityBundle> createIdentity({required List<int> password}) =>
     KripPgcBridge.instance.api.crateApiCreateIdentity(password: password);
 
-/// Validate a KPGP record and return its 32-byte SHA-256 fingerprint.
+/// Periksa kunci publik KPGP dan hitung fingerprint SHA-256 (32 byte).
 Future<Uint8List> fingerprint({required List<int> publicKey}) =>
     KripPgcBridge.instance.api.crateApiFingerprint(publicKey: publicKey);
 
-/// Return the public key of an authenticated password-protected identity.
+/// Buka identitas dengan kata sandi untuk mengambil kunci publiknya.
 Future<Uint8List> identityPublicKey(
         {required List<int> encryptedIdentity, required List<int> password}) =>
     KripPgcBridge.instance.api.crateApiIdentityPublicKey(
         encryptedIdentity: encryptedIdentity, password: password);
 
-/// Encrypt to a new local KPGF path and return one KPGE per recipient in input order.
-/// The caller verifies the recipients' fingerprints and persists the returned records.
+/// Tulis satu KPGF baru dan kembalikan satu KPGE per penerima sesuai urutan.
+/// Cocokkan fingerprint sebelum enkripsi. Simpan setiap KPGE untuk penerimanya.
 Future<List<Uint8List>> encrypt(
         {required String inputPath,
         required String payloadPath,
@@ -32,7 +32,7 @@ Future<List<Uint8List>> encrypt(
     KripPgcBridge.instance.api.crateApiEncrypt(
         inputPath: inputPath, payloadPath: payloadPath, recipients: recipients);
 
-/// Authenticate a local KPGF with the given recipient envelope and identity.
+/// Periksa seluruh file tanpa menyimpan hasil dekripsi.
 Future<void> verify(
         {required String payloadPath,
         required List<int> envelope,
@@ -44,7 +44,7 @@ Future<void> verify(
         encryptedIdentity: encryptedIdentity,
         password: password);
 
-/// Publish plaintext to a new local path only after authenticating the complete payload.
+/// Simpan hasil ke file baru setelah seluruh isi lolos autentikasi.
 Future<void> decrypt(
         {required String payloadPath,
         required String outputPath,
@@ -58,7 +58,7 @@ Future<void> decrypt(
         encryptedIdentity: encryptedIdentity,
         password: password);
 
-/// Verify the source payload and return a fresh KPGE for a new recipient.
+/// Periksa file lalu buat KPGE untuk penerima baru. Akses lama tetap berlaku.
 Future<Uint8List> rewrap(
         {required String payloadPath,
         required List<int> envelope,
@@ -72,13 +72,13 @@ Future<Uint8List> rewrap(
         password: password,
         recipient: recipient);
 
-/// Create a paired KPGK secret and KPGR offline backup of an existing identity.
+/// Buat cadangan KPGR dan kunci KPGK. Simpan keduanya terpisah.
 Future<RecoveryBundle> exportRecovery(
         {required List<int> encryptedIdentity, required List<int> password}) =>
     KripPgcBridge.instance.api.crateApiExportRecovery(
         encryptedIdentity: encryptedIdentity, password: password);
 
-/// Restore the original identity using its KPGK, protected by new password bytes.
+/// Pulihkan identitas dari cadangan dan KPGK dengan kata sandi baru.
 Future<IdentityBundle> restoreRecovery(
         {required List<int> encryptedBackup,
         required List<int> recoveryKey,
@@ -88,7 +88,7 @@ Future<IdentityBundle> restoreRecovery(
         recoveryKey: recoveryKey,
         newPassword: newPassword);
 
-/// Return a fresh KPGK and backup. The previous pair retains access.
+/// Buat pasangan kunci dan cadangan baru. Pasangan lama tetap berlaku.
 Future<RecoveryBundle> rotateRecovery(
         {required List<int> encryptedBackup, required List<int> recoveryKey}) =>
     KripPgcBridge.instance.api.crateApiRotateRecovery(
@@ -105,9 +105,15 @@ enum BridgeError {
   ;
 }
 
+/// Identitas lokal dan data publik untuk berbagi.
 class IdentityBundle {
+  /// Kunci publik KPGP untuk pengirim.
   final Uint8List publicKey;
+
+  /// Cocokkan dengan pemilik kunci melalui kanal tepercaya.
   final Uint8List fingerprint;
+
+  /// Identitas pribadi KPGR yang dilindungi kata sandi.
   final Uint8List encryptedIdentity;
 
   const IdentityBundle({
@@ -130,8 +136,12 @@ class IdentityBundle {
           encryptedIdentity == other.encryptedIdentity;
 }
 
+/// Dua berkas yang diperlukan untuk pemulihan.
 class RecoveryBundle {
+  /// Kunci KPGK tanpa enkripsi. Jangan kirim ke server.
   final Uint8List recoveryKey;
+
+  /// Cadangan KPGR yang dibuka dengan KPGK pasangannya.
   final Uint8List encryptedBackup;
 
   const RecoveryBundle({

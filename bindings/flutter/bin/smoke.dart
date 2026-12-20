@@ -1,4 +1,3 @@
-// Run with dart run bin/smoke.dart <absolute path to native library>.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -28,12 +27,27 @@ Future<void> rejects(Future<void> Function() run, BridgeError expected) async {
 }
 
 Future<void> main(List<String> args) async {
+  const help = '''Uji enkripsi, berbagi dan pemulihan dengan data sementara.
+Dari folder bindings/flutter, jalankan salah satu perintah berikut.
+Windows  dart run bin/smoke.dart rust/target/release/krippgc_flutter.dll
+Linux    dart run bin/smoke.dart rust/target/release/libkrippgc_flutter.so''';
+  if (args.contains('--help') || args.contains('-h')) {
+    stdout.writeln(help);
+    return;
+  }
   if (args.length != 1) {
-    stderr.writeln('Pass the absolute path to the compiled KripPGC library.');
+    stderr.writeln(help);
     exitCode = 2;
     return;
   }
-  await KripPgcBridge.init(externalLibrary: ExternalLibrary.open(args.single));
+  if (!await File(args.first).exists()) {
+    stderr.writeln(
+        'Library tidak ditemukan. Jalankan cargo build --release --locked --manifest-path rust/Cargo.toml dari bindings/flutter.');
+    exitCode = 2;
+    return;
+  }
+  await KripPgcBridge.init(
+      externalLibrary: ExternalLibrary.open(File(args.single).absolute.path));
   final directory = await Directory.systemTemp.createTemp('krippgc-frb-');
   String file(String name) => '${directory.path}${Platform.pathSeparator}$name';
   try {
@@ -111,7 +125,7 @@ Future<void> main(List<String> args) async {
     check(equalBytes(await File(file('restored.bin')).readAsBytes(), data),
         'Restored media changed');
     stdout.writeln(
-        'FRB OK — identity, fingerprint, sharing, verification, rewrap, recovery, typed errors');
+        'Lulus — identitas, fingerprint, berbagi, verifikasi, rewrap, pemulihan dan penanganan error.');
   } finally {
     await directory.delete(recursive: true);
     KripPgcBridge.dispose();
